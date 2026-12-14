@@ -1,0 +1,49 @@
+# Maven
+target/
+*/target/
+
+# Java
+*.class
+*.jar
+*.war
+*.ear
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Eclipse / NetBeans
+.project
+.classpath
+.settings/
+nbproject/private/
+build/
+
+# Logs
+*.log
+logs/
+
+# Fichiers temporaires
+*.tmp
+*.bak
+tmp/
+temp/
+
+# Windows / Mac
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Fichiers sensibles
+.env
+.env.*
+!.env.example
+*.local.properties
+
+# Bases de données locales
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.backup
