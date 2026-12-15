@@ -14,6 +14,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -121,7 +122,9 @@ public class MedecinPlanningController {
                 new RdvPlanningItem("14/12/2026 · 16h00", "Jean Koné", "Consultation", "Bilan général", "Terminé")
         );
 
-        searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        if (searchField != null) {
+            searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        }
         appliquerFiltres();
     }
 
@@ -137,11 +140,26 @@ public class MedecinPlanningController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = (searchField != null) ? normaliser(searchField.getText()) : "";
         List<RdvPlanningItem> filtres = tousLesRdv.stream()
-                .filter(r -> "TOUS".equals(filtreStatut) || r.getStatut().equalsIgnoreCase(filtreStatut))
-                .filter(r -> q.isEmpty() || r.getPatient().toLowerCase().contains(q) || r.getMotif().toLowerCase().contains(q))
+                .filter(r -> "TOUS".equals(filtreStatut) || normaliser(r.getStatut()).equals(normaliser(filtreStatut)))
+                .filter(r -> q.isEmpty()
+                        || normaliser(r.getPatient()).contains(q)
+                        || normaliser(r.getMotif()).contains(q)
+                        || normaliser(r.getType()).contains(q)
+                        || normaliser(r.getDateHeure()).contains(q)
+                        || normaliser(r.getStatut()).contains(q))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(rdvTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -242,7 +260,9 @@ public class MedecinPlanningController {
             this.statut = new SimpleStringProperty(statut);
         }
 
+        public String getDateHeure() { return dateHeure.get(); }
         public String getPatient() { return patient.get(); }
+        public String getType() { return type.get(); }
         public String getMotif() { return motif.get(); }
         public String getStatut() { return statut.get(); }
         public void setStatut(String s) { this.statut.set(s); }

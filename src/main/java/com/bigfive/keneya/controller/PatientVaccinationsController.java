@@ -14,6 +14,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -21,6 +22,7 @@ import java.util.stream.Collectors;
 
 public class PatientVaccinationsController {
 
+    @FXML private TextField searchVaccinField;
     @FXML private ComboBox<String> membreFilterCombo;
     @FXML private ComboBox<String> statutFilterCombo;
 
@@ -97,19 +99,40 @@ public class PatientVaccinationsController {
                 new VaccinItem("Jean Koné", "Fièvre jaune", "Unique", "05/06/2023", "—", "À jour")
         );
 
+        if (searchVaccinField != null) {
+            searchVaccinField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltres());
+        }
         membreFilterCombo.setOnAction(e -> appliquerFiltres());
         statutFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
         String membre = membreFilterCombo.getValue();
         String statut = statutFilterCombo.getValue();
+        String recherche = (searchVaccinField != null) ? normaliser(searchVaccinField.getText()) : "";
 
         List<VaccinItem> filtres = tousLesVaccins.stream()
-                .filter(v -> membre == null || "Tous les membres".equals(membre) || v.getMembre().equalsIgnoreCase(membre))
-                .filter(v -> statut == null || "Tous les statuts".equals(statut) || v.getStatut().equalsIgnoreCase(statut))
+                .filter(v -> membre == null || "Tous les membres".equals(membre) || normaliser(v.getMembre()).equals(normaliser(membre)))
+                .filter(v -> statut == null || "Tous les statuts".equals(statut) || normaliser(v.getStatut()).equals(normaliser(statut)))
+                .filter(v -> recherche.isEmpty()
+                        || normaliser(v.getMembre()).contains(recherche)
+                        || normaliser(v.getVaccin()).contains(recherche)
+                        || normaliser(v.getDose()).contains(recherche)
+                        || normaliser(v.getDate()).contains(recherche)
+                        || normaliser(v.getRappel()).contains(recherche)
+                        || normaliser(v.getStatut()).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(vaccinsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -194,7 +217,11 @@ public class PatientVaccinationsController {
         }
 
         public String getMembre() { return membre.get(); }
+        public String getVaccin() { return vaccin.get(); }
+        public String getDose() { return dose.get(); }
+        public String getDate() { return date.get(); }
         public void setDate(String v) { date.set(v); }
+        public String getRappel() { return rappel.get(); }
         public String getStatut() { return statut.get(); }
         public void setStatut(String s) { statut.set(s); }
 

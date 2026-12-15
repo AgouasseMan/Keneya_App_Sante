@@ -13,6 +13,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -22,6 +23,7 @@ public class AdminValidationsController {
     @FXML private Label kpiValidesLabel;
     @FXML private Label kpiRefusesLabel;
 
+    @FXML private TextField searchValidationField;
     @FXML private Button tabToutes;
     @FXML private Button tabAttente;
     @FXML private Button tabValides;
@@ -127,6 +129,10 @@ public class AdminValidationsController {
                 new DemandeMedecinItem("Dr. Fatou Bamba", "CI-MED-19884", "Gynécologie", "PISAM Cocody", "23/06/2024", "En attente", "fatou.bamba@keneya.ci", "+225 01 44 55 66 77")
         );
 
+        if (searchValidationField != null) {
+            searchValidationField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltre());
+        }
+
         appliquerFiltre();
     }
 
@@ -142,9 +148,30 @@ public class AdminValidationsController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltre() {
+        String recherche = (searchValidationField != null) ? normaliser(searchValidationField.getText()) : "";
+
         List<DemandeMedecinItem> filtres = toutesLesDemandes.stream()
-                .filter(d -> "TOUTES".equals(filtreStatut) || d.getStatut().equalsIgnoreCase(filtreStatut))
+                .filter(d -> "TOUTES".equals(filtreStatut) || normaliser(d.getStatut()).equals(normaliser(filtreStatut)))
+                .filter(d -> recherche.isEmpty()
+                        || normaliser(d.getNom()).contains(recherche)
+                        || normaliser(d.getOrdre()).contains(recherche)
+                        || normaliser(d.getSpecialite()).contains(recherche)
+                        || normaliser(d.getClinique()).contains(recherche)
+                        || normaliser(d.getDate()).contains(recherche)
+                        || normaliser(d.getStatut()).contains(recherche)
+                        || normaliser(d.email).contains(recherche)
+                        || normaliser(d.telephone).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(validationsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -249,6 +276,7 @@ public class AdminValidationsController {
         public String getOrdre() { return ordre.get(); }
         public String getSpecialite() { return specialite.get(); }
         public String getClinique() { return clinique.get(); }
+        public String getDate() { return date.get(); }
         public String getStatut() { return statut.get(); }
         public void setStatut(String s) { this.statut.set(s); }
 

@@ -13,6 +13,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -117,22 +118,46 @@ public class MedecinPatientsController {
                 new PatientMedecinItem("Jean Koné", "38 ans · M", "O+", "+225 07 08 09 10 11", "28/11/2026", "Régulier", "Contrôle tensionnel annuel", "Famille Koné")
         );
 
-        searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        if (searchField != null) {
+            searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        }
         groupeSanguinFilterCombo.setOnAction(e -> appliquerFiltres());
         statutFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = (searchField != null) ? normaliser(searchField.getText()) : "";
         String groupe = groupeSanguinFilterCombo.getValue();
         String statut = statutFilterCombo.getValue();
 
         List<PatientMedecinItem> filtres = tousLesPatients.stream()
-                .filter(p -> q.isEmpty() || p.getNom().toLowerCase().contains(q) || p.getTelephone().contains(q))
-                .filter(p -> groupe == null || "Tous les groupes".equals(groupe) || p.getGroupe().equalsIgnoreCase(groupe))
-                .filter(p -> statut == null || "Tous les suivis".equals(statut) || p.getStatut().equalsIgnoreCase(statut))
+                .filter(p -> q.isEmpty()
+                        || normaliser(p.getNom()).contains(q)
+                        || normaliser(p.getTelephone()).contains(q)
+                        || normaliser(p.getAgeSexe()).contains(q)
+                        || normaliser(p.getGroupe()).contains(q)
+                        || normaliser(p.getDerniereVisite()).contains(q)
+                        || normaliser(p.getStatut()).contains(q)
+                        || normaliser(p.notes).contains(q)
+                        || normaliser(p.foyer).contains(q))
+                .filter(p -> groupe == null
+                        || "Tous les groupes".equals(groupe)
+                        || normaliser(p.getGroupe()).equals(normaliser(groupe)))
+                .filter(p -> statut == null
+                        || "Tous les suivis".equals(statut)
+                        || normaliser(p.getStatut()).equals(normaliser(statut)))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(patientsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);

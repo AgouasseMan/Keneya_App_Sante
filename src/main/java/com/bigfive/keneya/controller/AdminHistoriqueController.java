@@ -8,12 +8,14 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 
+import java.text.Normalizer;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
 public class AdminHistoriqueController {
 
+    @FXML private TextField searchHistoriqueField;
     @FXML private DatePicker dateFilterPicker;
     @FXML private ComboBox<String> roleFilterCombo;
     @FXML private ComboBox<String> moduleFilterCombo;
@@ -55,6 +57,9 @@ public class AdminHistoriqueController {
                 new JournalItem("Système", "Système", "Sauvegarde automatique terminée", "Sauvegardes", "24/06/2024 · 02h00")
         );
 
+        if (searchHistoriqueField != null) {
+            searchHistoriqueField.textProperty().addListener((obs, oldVal, newVal) -> appliquerFiltres());
+        }
         dateFilterPicker.valueProperty().addListener((obs, o, n) -> appliquerFiltres());
         roleFilterCombo.setOnAction(e -> appliquerFiltres());
         moduleFilterCombo.setOnAction(e -> appliquerFiltres());
@@ -62,8 +67,19 @@ public class AdminHistoriqueController {
         appliquerFiltres();
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
         exportFeedbackLabel.setText("");
+        String recherche = (searchHistoriqueField != null) ? normaliser(searchHistoriqueField.getText()) : "";
         String role = roleFilterCombo.getValue();
         String module = moduleFilterCombo.getValue();
         String dateFiltre = (dateFilterPicker.getValue() != null)
@@ -72,8 +88,14 @@ public class AdminHistoriqueController {
 
         List<JournalItem> filtres = toutesLesEntrees.stream()
                 .filter(j -> dateFiltre.isEmpty() || j.getDate().startsWith(dateFiltre))
-                .filter(j -> role == null || "Tous les rôles".equals(role) || j.getRole().equalsIgnoreCase(role))
-                .filter(j -> module == null || "Tous les modules".equals(module) || j.getModule().equalsIgnoreCase(module))
+                .filter(j -> role == null || "Tous les rôles".equals(role) || normaliser(j.getRole()).equals(normaliser(role)))
+                .filter(j -> module == null || "Tous les modules".equals(module) || normaliser(j.getModule()).equals(normaliser(module)))
+                .filter(j -> recherche.isEmpty()
+                        || normaliser(j.getUtilisateur()).contains(recherche)
+                        || normaliser(j.getRole()).contains(recherche)
+                        || normaliser(j.getAction()).contains(recherche)
+                        || normaliser(j.getModule()).contains(recherche)
+                        || normaliser(j.getDate()).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(journalTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -96,7 +118,9 @@ public class AdminHistoriqueController {
             this.date = new SimpleStringProperty(date);
         }
 
+        public String getUtilisateur() { return utilisateur.get(); }
         public String getRole() { return role.get(); }
+        public String getAction() { return action.get(); }
         public String getModule() { return module.get(); }
         public String getDate() { return date.get(); }
 

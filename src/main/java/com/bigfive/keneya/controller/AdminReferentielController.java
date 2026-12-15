@@ -14,8 +14,13 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
+import java.util.List;
+import java.util.stream.Collectors;
+
 public class AdminReferentielController {
 
+    @FXML private TextField searchSpecField;
     @FXML private TableView<SpecialiteItem> specialitesTable;
     @FXML private TableColumn<SpecialiteItem, String> colSpecNom;
     @FXML private TableColumn<SpecialiteItem, String> colSpecDesc;
@@ -24,6 +29,7 @@ public class AdminReferentielController {
     @FXML private Label specPaginationLabel;
     @FXML private HBox specPaginationButtonsBox;
 
+    @FXML private TextField searchClinField;
     @FXML private TableView<CliniqueRefItem> cliniquesTable;
     @FXML private TableColumn<CliniqueRefItem, String> colClinNom;
     @FXML private TableColumn<CliniqueRefItem, String> colClinVille;
@@ -42,6 +48,23 @@ public class AdminReferentielController {
     public void initialize() {
         initialiserTableSpecialites();
         initialiserTableCliniques();
+
+        if (searchSpecField != null) {
+            searchSpecField.textProperty().addListener((obs, oldVal, newVal) -> rafraichirTableSpecialites());
+        }
+        if (searchClinField != null) {
+            searchClinField.textProperty().addListener((obs, oldVal, newVal) -> rafraichirTableCliniques());
+        }
+    }
+
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
     }
 
     private void initialiserTableSpecialites() {
@@ -303,11 +326,30 @@ public class AdminReferentielController {
     }
 
     private void rafraichirTableSpecialites() {
-        PaginationHelper.paginer(specialitesTable, specialites, specPaginationLabel, specPaginationButtonsBox, 8, 1);
+        String q = (searchSpecField != null) ? normaliser(searchSpecField.getText()) : "";
+        List<SpecialiteItem> filtres = specialites.stream()
+                .filter(s -> q.isEmpty()
+                        || normaliser(s.getNom()).contains(q)
+                        || normaliser(s.getDescription()).contains(q)
+                        || normaliser(s.getStatut()).contains(q))
+                .collect(Collectors.toList());
+
+        PaginationHelper.paginer(specialitesTable, filtres, specPaginationLabel, specPaginationButtonsBox, 8, 1);
     }
 
     private void rafraichirTableCliniques() {
-        PaginationHelper.paginer(cliniquesTable, cliniques, clinPaginationLabel, clinPaginationButtonsBox, 8, 1);
+        String q = (searchClinField != null) ? normaliser(searchClinField.getText()) : "";
+        List<CliniqueRefItem> filtres = cliniques.stream()
+                .filter(c -> q.isEmpty()
+                        || normaliser(c.getNom()).contains(q)
+                        || normaliser(c.getVille()).contains(q)
+                        || normaliser(c.getCommune()).contains(q)
+                        || normaliser(c.getAdresse()).contains(q)
+                        || normaliser(c.getTelephone()).contains(q)
+                        || normaliser(c.getStatut()).contains(q))
+                .collect(Collectors.toList());
+
+        PaginationHelper.paginer(cliniquesTable, filtres, clinPaginationLabel, clinPaginationButtonsBox, 8, 1);
     }
 
     public static class SpecialiteItem {

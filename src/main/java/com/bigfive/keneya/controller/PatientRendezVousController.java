@@ -14,6 +14,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ public class PatientRendezVousController {
     @FXML private Button tabAvenir;
     @FXML private Button tabTermines;
     @FXML private Button tabAnnules;
+    @FXML private TextField searchRdvField;
     @FXML private ComboBox<String> membreFilterCombo;
 
     @FXML private TableView<RdvPatientItem> rdvTable;
@@ -104,6 +106,9 @@ public class PatientRendezVousController {
                 new RdvPatientItem("10/12/2026 · 09h00", "Kévin Bamba", "Dr. Yao Kouassi", "Pédiatrie", "Polyclinique PISAM", "Terminé", "Consultation fièvre")
         );
 
+        if (searchRdvField != null) {
+            searchRdvField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltres());
+        }
         membreFilterCombo.setOnAction(e -> appliquerFiltres());
         appliquerFiltres();
     }
@@ -120,11 +125,31 @@ public class PatientRendezVousController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
         String membre = membreFilterCombo.getValue();
+        String recherche = (searchRdvField != null) ? normaliser(searchRdvField.getText()) : "";
+
         List<RdvPatientItem> filtres = tousLesRdv.stream()
-                .filter(r -> "TOUS".equals(filtreStatut) || r.getStatut().equalsIgnoreCase(filtreStatut))
-                .filter(r -> membre == null || "Tous les membres".equals(membre) || r.getMembre().equalsIgnoreCase(membre))
+                .filter(r -> "TOUS".equals(filtreStatut) || normaliser(r.getStatut()).equals(normaliser(filtreStatut)))
+                .filter(r -> membre == null || "Tous les membres".equals(membre) || normaliser(r.getMembre()).equals(normaliser(membre)))
+                .filter(r -> recherche.isEmpty()
+                        || normaliser(r.getMembre()).contains(recherche)
+                        || normaliser(r.getMedecin()).contains(recherche)
+                        || normaliser(r.getSpecialite()).contains(recherche)
+                        || normaliser(r.getClinique()).contains(recherche)
+                        || normaliser(r.getDateHeure()).contains(recherche)
+                        || normaliser(r.getStatut()).contains(recherche)
+                        || normaliser(r.motif).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(rdvTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);

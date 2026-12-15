@@ -15,14 +15,17 @@
         <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="carte-blanche">
             <padding><Insets bottom="14.0" left="18.0" right="18.0" top="14.0" /></padding>
 
-            <DatePicker fx:id="dateFilterPicker" prefHeight="36.0" promptText="jj / mm / aaaa"
-                        style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;"
-                        HBox.hgrow="ALWAYS" />
+            <TextField fx:id="searchHistoriqueField" prefHeight="36.0" prefWidth="230.0"
+                       promptText="Rechercher (utilisateur, action, module)..."
+                       styleClass="champ-texte" HBox.hgrow="ALWAYS" />
 
-            <ComboBox fx:id="roleFilterCombo" prefHeight="36.0" prefWidth="185.0"
+            <DatePicker fx:id="dateFilterPicker" prefHeight="36.0" prefWidth="155.0" promptText="jj / mm / aaaa"
+                        style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
+
+            <ComboBox fx:id="roleFilterCombo" prefHeight="36.0" prefWidth="175.0"
                       style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
 
-            <ComboBox fx:id="moduleFilterCombo" prefHeight="36.0" prefWidth="195.0"
+            <ComboBox fx:id="moduleFilterCombo" prefHeight="36.0" prefWidth="185.0"
                       style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
 
             <Button onAction="#handleExporterJournal" prefHeight="36.0" styleClass="bouton-secondaire"

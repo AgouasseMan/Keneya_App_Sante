@@ -69,12 +69,6 @@
 
                     <Region HBox.hgrow="ALWAYS" />
 
-                    <HBox alignment="CENTER_LEFT" prefWidth="240.0" spacing="8.0" styleClass="search-bar">
-                        <SVGPath content="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35"
-                                 fill="TRANSPARENT" scaleX="0.72" scaleY="0.72" stroke="#64748B" strokeLineCap="ROUND" strokeWidth="1.8" />
-                        <TextField promptText="Rechercher dans KENEYA..." styleClass="search-input" HBox.hgrow="ALWAYS" />
-                    </HBox>
-
                     <!-- Bouton Notifications cliquable -->
                     <StackPane fx:id="notifButton" onMouseClicked="#handleNotifications" style="-fx-cursor: hand;">
                         <StackPane maxHeight="36.0" maxWidth="36.0" minHeight="36.0" minWidth="36.0"

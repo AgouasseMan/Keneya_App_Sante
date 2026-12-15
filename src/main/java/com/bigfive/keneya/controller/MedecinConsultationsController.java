@@ -14,6 +14,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -82,19 +83,39 @@ public class MedecinConsultationsController {
                 new ConsultationItem("02/12/2026", "Léa Yapi", "Bilan pédiatrique annuel", "Vitamine D3 1000 UI / jour pendant 3 mois", "02/06/2027", "Courbe de croissance harmonieuse")
         );
 
-        searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        if (searchField != null) {
+            searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        }
         patientFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = (searchField != null) ? normaliser(searchField.getText()) : "";
         String patient = patientFilterCombo.getValue();
 
         List<ConsultationItem> filtres = toutesLesConsultations.stream()
-                .filter(c -> q.isEmpty() || c.getPatient().toLowerCase().contains(q) || c.getDiagnostic().toLowerCase().contains(q))
-                .filter(c -> patient == null || "Tous les patients".equals(patient) || c.getPatient().equalsIgnoreCase(patient))
+                .filter(c -> q.isEmpty()
+                        || normaliser(c.getPatient()).contains(q)
+                        || normaliser(c.getDiagnostic()).contains(q)
+                        || normaliser(c.getPrescription()).contains(q)
+                        || normaliser(c.getDate()).contains(q)
+                        || normaliser(c.getControle()).contains(q)
+                        || normaliser(c.constantes).contains(q))
+                .filter(c -> patient == null
+                        || "Tous les patients".equals(patient)
+                        || normaliser(c.getPatient()).equals(normaliser(patient)))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(consultationsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);

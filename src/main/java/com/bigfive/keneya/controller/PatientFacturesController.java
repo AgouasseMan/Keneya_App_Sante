@@ -13,6 +13,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ public class PatientFacturesController {
     @FXML private Label kpiPayeMontantLabel;
     @FXML private Label kpiPayeDetailLabel;
 
+    @FXML private TextField searchFactureField;
     @FXML private ComboBox<String> membreFilterCombo;
     @FXML private ComboBox<String> statutFilterCombo;
 
@@ -130,19 +132,41 @@ public class PatientFacturesController {
                 new FacturePatientItem("FAC-2026-0410", "02/12/2026", "Jean Koné", "Dr. Aïcha Traoré", "Bilan cardiologique", 25000, "Payée")
         );
 
+        if (searchFactureField != null) {
+            searchFactureField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltres());
+        }
         membreFilterCombo.setOnAction(e -> appliquerFiltres());
         statutFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
         String membre = membreFilterCombo.getValue();
         String statut = statutFilterCombo.getValue();
+        String recherche = (searchFactureField != null) ? normaliser(searchFactureField.getText()) : "";
 
         List<FacturePatientItem> filtres = toutesLesFactures.stream()
-                .filter(f -> membre == null || "Tous les membres".equals(membre) || f.getMembre().equalsIgnoreCase(membre))
-                .filter(f -> statut == null || "Tous les statuts".equals(statut) || f.getStatut().equalsIgnoreCase(statut))
+                .filter(f -> membre == null || "Tous les membres".equals(membre) || normaliser(f.getMembre()).equals(normaliser(membre)))
+                .filter(f -> statut == null || "Tous les statuts".equals(statut) || normaliser(f.getStatut()).equals(normaliser(statut)))
+                .filter(f -> recherche.isEmpty()
+                        || normaliser(f.getNumero()).contains(recherche)
+                        || normaliser(f.getDate()).contains(recherche)
+                        || normaliser(f.getMembre()).contains(recherche)
+                        || normaliser(f.getPraticien()).contains(recherche)
+                        || normaliser(f.getPrestation()).contains(recherche)
+                        || normaliser(f.getMontantTexte()).contains(recherche)
+                        || normaliser(f.getStatut()).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(facturesTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);

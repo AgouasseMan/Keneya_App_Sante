@@ -14,8 +14,13 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
+import java.util.List;
+import java.util.stream.Collectors;
+
 public class AdminCliniquesController {
 
+    @FXML private TextField searchCliniqueField;
     @FXML private TableView<CliniqueItem> cliniquesTable;
     @FXML private TableColumn<CliniqueItem, String> colClinique;
     @FXML private TableColumn<CliniqueItem, String> colVille;
@@ -72,6 +77,10 @@ public class AdminCliniquesController {
                 new CliniqueItem("Polyclinique PISAM", "Abidjan", "Cocody", "Boulevard Latrille", "+225 27 22 48 31 31", "Actif"),
                 new CliniqueItem("Clinique Médicale Danga", "Abidjan", "Cocody", "Rue des Jardins", "+225 27 22 44 10 10", "Actif")
         );
+
+        if (searchCliniqueField != null) {
+            searchCliniqueField.textProperty().addListener((obs, oldVal, newVal) -> rafraichirTable());
+        }
 
         rafraichirTable();
     }
@@ -165,8 +174,29 @@ public class AdminCliniquesController {
         return tf;
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void rafraichirTable() {
-        PaginationHelper.paginer(cliniquesTable, cliniques, paginationInfoLabel, paginationButtonsBox, 8, 1);
+        String q = (searchCliniqueField != null) ? normaliser(searchCliniqueField.getText()) : "";
+        List<CliniqueItem> filtres = cliniques.stream()
+                .filter(c -> q.isEmpty()
+                        || normaliser(c.getClinique()).contains(q)
+                        || normaliser(c.getVille()).contains(q)
+                        || normaliser(c.getCommune()).contains(q)
+                        || normaliser(c.getAdresse()).contains(q)
+                        || normaliser(c.getTelephone()).contains(q)
+                        || normaliser(c.getStatut()).contains(q))
+                .collect(Collectors.toList());
+
+        PaginationHelper.paginer(cliniquesTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
     }
 
     public static class CliniqueItem {
