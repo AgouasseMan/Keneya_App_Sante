@@ -243,3 +243,116 @@ BEGIN
     RETURNING id_vaccin INTO p_id_vaccin;
 END;
 $$;
+-- =========================================================================
+-- PROCEDURES COMPLEMENTAIRES (MODIFICATIONS & SUPPRESSIONS SECONDAIRES)
+-- =========================================================================
+
+-- 11. Modification du profil médical ou civil d'un membre de famille
+CREATE OR REPLACE PROCEDURE sp_modifier_membre_famille(
+    IN p_id_membre INT,
+    IN p_nom VARCHAR,
+    IN p_prenom VARCHAR,
+    IN p_date_naissance DATE,
+    IN p_sexe VARCHAR,
+    IN p_groupe_sanguin VARCHAR,
+    IN p_lien_parente VARCHAR,
+    IN p_allergies TEXT,
+    IN p_antecedents TEXT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE membres_famille
+    SET nom = p_nom,
+        prenom = p_prenom,
+        date_naissance = p_date_naissance,
+        sexe = p_sexe,
+        groupe_sanguin = p_groupe_sanguin,
+        lien_parente = p_lien_parente,
+        allergies = p_allergies,
+        antecedents = p_antecedents
+    WHERE id_membre = p_id_membre;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Membre de famille introuvable (id_membre = %)', p_id_membre;
+    END IF;
+END;
+$$;
+
+-- 12. Choix ou changement du médecin référent d'une famille (uniquement un médecin VALIDE)
+CREATE OR REPLACE PROCEDURE sp_affecter_medecin_referent(
+    IN p_id_famille INT,
+    IN p_id_medecin INT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_statut_medecin VARCHAR(20);
+BEGIN
+    SELECT statut_validation INTO v_statut_medecin
+    FROM medecins
+    WHERE id_medecin = p_id_medecin;
+
+    IF v_statut_medecin IS NULL THEN
+        RAISE EXCEPTION 'Médecin introuvable (id_medecin = %)', p_id_medecin;
+    END IF;
+
+    IF v_statut_medecin <> 'VALIDE' THEN
+        RAISE EXCEPTION 'Impossible d''affecter ce médecin : son compte n''est pas encore validé (statut : %)', v_statut_medecin;
+    END IF;
+
+    UPDATE familles
+    SET id_medecin_referent = p_id_medecin
+    WHERE id_famille = p_id_famille;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Famille introuvable (id_famille = %)', p_id_famille;
+    END IF;
+END;
+$$;
+
+-- 13. Activation ou suspension d'un compte utilisateur par l'Admin
+CREATE OR REPLACE PROCEDURE sp_changer_statut_utilisateur(
+    IN p_id_user INT,
+    IN p_statut VARCHAR -- ex: 'ACTIF' ou 'SUSPENDU'
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE utilisateurs
+    SET statut = p_statut
+    WHERE id_user = p_id_user;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Utilisateur introuvable (id_user = %)', p_id_user;
+    END IF;
+END;
+$$;
+
+-- 14. Suppression d'un créneau par un médecin (uniquement s'il est encore OUVERT)
+CREATE OR REPLACE PROCEDURE sp_supprimer_creneau(
+    IN p_id_creneau INT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_statut_creneau VARCHAR(20);
+BEGIN
+    SELECT statut INTO v_statut_creneau
+    FROM creneaux
+    WHERE id_creneau = p_id_creneau
+    FOR UPDATE;
+
+    IF v_statut_creneau IS NULL THEN
+        RAISE EXCEPTION 'Créneau introuvable (id_creneau = %)', p_id_creneau;
+    END IF;
+
+    IF v_statut_creneau <> 'OUVERT' THEN
+        RAISE EXCEPTION 'Suppression refusée : ce créneau est déjà réservé ou clôturé (statut : %)', v_statut_creneau;
+    END IF;
+
+    DELETE FROM creneaux
+    WHERE id_creneau = p_id_creneau;
+END;
+$$;
+
