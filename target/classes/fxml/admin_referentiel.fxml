@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane fitToWidth="true" styleClass="scroll-pane"
+            stylesheets="@../css/style.css"
+            xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.bigfive.keneya.controller.AdminReferentielController">
+
+    <VBox spacing="18.0" style="-fx-background-color: #F1F5F9;">
+        <padding><Insets bottom="8.0" left="0.0" right="0.0" top="0.0" /></padding>
+
+        <!-- CARTE 1 : Spécialités médicales -->
+        <VBox spacing="14.0" styleClass="carte-blanche">
+            <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label styleClass="sous-titre" text="Spécialités médicales" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Button onAction="#handleAjouterSpecialite" styleClass="bouton-primaire"
+                        text="+ Ajouter une spécialité" />
+            </HBox>
+
+            <TableView fx:id="specialitesTable">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                </columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="colSpecNom" prefWidth="210.0" text="Nom" />
+                    <TableColumn fx:id="colSpecDesc" prefWidth="360.0" text="Description" />
+                    <TableColumn fx:id="colSpecStatut" prefWidth="120.0" text="Statut" />
+                    <TableColumn fx:id="colSpecActions" prefWidth="120.0" text="Actions" />
+                </columns>
+            </TableView>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label fx:id="specPaginationLabel" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" />
+                <Region HBox.hgrow="ALWAYS" />
+                <HBox fx:id="specPaginationButtonsBox" spacing="4.0" />
+            </HBox>
+        </VBox>
+
+        <!-- CARTE 2 : Cliniques partenaires -->
+        <VBox spacing="14.0" styleClass="carte-blanche">
+            <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label styleClass="sous-titre" text="Cliniques partenaires" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Button onAction="#handleAjouterClinique" styleClass="bouton-primaire"
+                        text="+ Ajouter une clinique" />
+            </HBox>
+
+            <TableView fx:id="cliniquesTable">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                </columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="colClinNom" prefWidth="185.0" text="Clinique" />
+                    <TableColumn fx:id="colClinVille" prefWidth="105.0" text="Ville" />
+                    <TableColumn fx:id="colClinCommune" prefWidth="110.0" text="Commune" />
+                    <TableColumn fx:id="colClinAdresse" prefWidth="165.0" text="Adresse" />
+                    <TableColumn fx:id="colClinTel" prefWidth="155.0" text="Téléphone" />
+                    <TableColumn fx:id="colClinStatut" prefWidth="95.0" text="Statut" />
+                    <TableColumn fx:id="colClinActions" prefWidth="105.0" text="Actions" />
+                </columns>
+            </TableView>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label fx:id="clinPaginationLabel" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" />
+                <Region HBox.hgrow="ALWAYS" />
+                <HBox fx:id="clinPaginationButtonsBox" spacing="4.0" />
+            </HBox>
+        </VBox>
+
+    </VBox>
+</ScrollPane>

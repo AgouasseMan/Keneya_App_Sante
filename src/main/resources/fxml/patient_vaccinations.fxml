@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane fitToWidth="true" styleClass="scroll-pane"
+            stylesheets="@../css/style.css"
+            xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.bigfive.keneya.controller.PatientVaccinationsController">
+
+    <VBox spacing="18.0" style="-fx-background-color: #F1F5F9;">
+        <padding><Insets bottom="8.0" left="0.0" right="0.0" top="0.0" /></padding>
+
+        <!-- Barre de filtres & ajout -->
+        <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="carte-blanche">
+            <padding><Insets bottom="14.0" left="18.0" right="18.0" top="14.0" /></padding>
+
+            <ComboBox fx:id="membreFilterCombo" prefHeight="36.0" prefWidth="185.0"
+                      style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
+
+            <ComboBox fx:id="statutFilterCombo" prefHeight="36.0" prefWidth="175.0"
+                      style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
+
+            <Region HBox.hgrow="ALWAYS" />
+
+            <Button minWidth="185.0" onAction="#handleAjouterVaccin" prefHeight="36.0"
+                    styleClass="bouton-primaire" text="+ Enregistrer un vaccin" />
+        </HBox>
+
+        <!-- Tableau Carnet vaccinal -->
+        <VBox spacing="14.0" styleClass="carte-blanche">
+            <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+
+            <Label styleClass="sous-titre" text="Carnet vaccinal familial" />
+
+            <TableView fx:id="vaccinsTable">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                </columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="colMembre" prefWidth="130.0" text="Membre" />
+                    <TableColumn fx:id="colVaccin" prefWidth="175.0" text="Vaccin" />
+                    <TableColumn fx:id="colDose" prefWidth="95.0" text="Dose" />
+                    <TableColumn fx:id="colDate" prefWidth="120.0" text="Date injection" />
+                    <TableColumn fx:id="colRappel" prefWidth="120.0" text="Prochain rappel" />
+                    <TableColumn fx:id="colStatut" prefWidth="105.0" text="Statut" />
+                    <TableColumn fx:id="colActions" minWidth="135.0" prefWidth="145.0" text="Actions" />
+                </columns>
+            </TableView>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label fx:id="paginationInfoLabel" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" />
+                <Region HBox.hgrow="ALWAYS" />
+                <HBox fx:id="paginationButtonsBox" spacing="4.0" />
+            </HBox>
+        </VBox>
+
+    </VBox>
+</ScrollPane>

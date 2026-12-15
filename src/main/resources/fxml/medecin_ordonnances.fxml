@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane fitToWidth="true" styleClass="scroll-pane"
+            stylesheets="@../css/style.css"
+            xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.bigfive.keneya.controller.MedecinOrdonnancesController">
+
+    <HBox alignment="TOP_LEFT" spacing="18.0" style="-fx-background-color: #F1F5F9;">
+        <padding><Insets bottom="8.0" left="0.0" right="0.0" top="0.0" /></padding>
+
+        <!-- COLONNE GAUCHE : Formulaire de prescription -->
+        <VBox spacing="14.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
+            <padding><Insets bottom="22.0" left="22.0" right="22.0" top="22.0" /></padding>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label styleClass="sous-titre" text="Nouvelle ordonnance" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Label styleClass="badge-valide" text="Signature numérique prête" />
+            </HBox>
+
+            <HBox spacing="12.0">
+                <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                    <Label style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #475569;" text="Patient" />
+                    <ComboBox fx:id="patientCombo" maxWidth="Infinity" prefHeight="36.0"
+                              style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
+                </VBox>
+
+                <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                    <Label style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #475569;" text="Consultation associée" />
+                    <ComboBox fx:id="consultationCombo" maxWidth="Infinity" prefHeight="36.0"
+                              style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
+                </VBox>
+            </HBox>
+
+            <VBox spacing="8.0">
+                <Label style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #475569;" text="Médicaments prescrits" />
+                <VBox fx:id="medicamentsContainer" spacing="8.0" />
+                <Button onAction="#handleAjouterMedicament"
+                        style="-fx-background-color: transparent; -fx-text-fill: #2563EB; -fx-font-weight: bold; -fx-font-size: 12px; -fx-cursor: hand; -fx-padding: 2px 0;"
+                        text="+ Ajouter un médicament" />
+            </VBox>
+
+            <VBox spacing="5.0">
+                <Label style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #475569;" text="Recommandations" />
+                <TextArea fx:id="recommandationsArea" prefRowCount="3"
+                          promptText="Consignes de prise, hydratation, surveillance..." wrapText="true" />
+            </VBox>
+
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <Label fx:id="feedbackLabel" style="-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Button onAction="#handleEnregistrerBrouillon" styleClass="bouton-secondaire" text="Enregistrer le brouillon" />
+                <Button onAction="#handleGenererOrdonnance" styleClass="bouton-primaire" text="Générer l'ordonnance" />
+            </HBox>
+        </VBox>
+
+        <!-- COLONNE DROITE : Aperçu document officiel KENEYA (style Mes Documents) -->
+        <VBox prefWidth="410.0" spacing="14.0" styleClass="carte-blanche">
+            <padding><Insets bottom="20.0" left="20.0" right="20.0" top="20.0" /></padding>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label styleClass="sous-titre" text="Aperçu du document" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Button onAction="#handleImprimerOrdonnance" styleClass="bouton-secondaire"
+                        style="-fx-padding: 5px 12px; -fx-font-size: 11px;" text="Imprimer" />
+            </HBox>
+
+            <VBox fx:id="feuilleOrdonnance" spacing="14.0"
+                  style="-fx-background-color: #FFFFFF; -fx-border-color: #E2E8F0; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 18px;">
+
+                <!-- En-tête officiel KENEYA -->
+                <HBox alignment="TOP_LEFT" style="-fx-border-color: transparent transparent #E2E8F0 transparent; -fx-border-width: 1px; -fx-padding: 0 0 12px 0;">
+                    <VBox spacing="2.0">
+                        <Label style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #1E3A8A;" text="KENEYA" />
+                        <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Coffre-fort Médical Familial Sécurisé" />
+                    </VBox>
+                    <Region HBox.hgrow="ALWAYS" />
+                    <VBox alignment="TOP_RIGHT" spacing="4.0">
+                        <Label style="-fx-background-color: #EFF6FF; -fx-text-fill: #1E3A8A; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 3px 8px; -fx-background-radius: 4px;"
+                               text="ORDONNANCE" />
+                        <Label fx:id="apercuDateLabel" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Émis le : 15/12/2026" />
+                    </VBox>
+                </HBox>
+
+                <!-- Deux colonnes Patient / Médecin -->
+                <HBox spacing="16.0">
+                    <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                        <Label style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #64748B;" text="PATIENT CONCERNÉ" />
+                        <Label fx:id="apercuPatientLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Aya Koné" />
+                        <Label fx:id="apercuConsultLabel" style="-fx-font-size: 11px; -fx-text-fill: #2563EB;" text="15/12/2026 · Fièvre et toux" />
+                    </VBox>
+
+                    <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                        <Label style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #64748B;" text="ÉMIS PAR" />
+                        <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Dr. Yao Kouassi" />
+                        <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Pédiatre · PISAM Cocody" />
+                    </VBox>
+                </HBox>
+
+                <!-- Encadré gris prescription -->
+                <VBox spacing="8.0" style="-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 14px;">
+                    <Label style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #64748B;" text="PRESCRIPTION MÉDICALE" />
+                    <VBox fx:id="apercuMedicamentsBox" spacing="5.0" />
+                    <Label fx:id="apercuRecoLabel" style="-fx-font-size: 11px; -fx-text-fill: #475569; -fx-padding: 4px 0 0 0;" wrapText="true" />
+                </VBox>
+
+                <!-- Pied authentifié -->
+                <HBox alignment="CENTER_LEFT" style="-fx-border-color: #E2E8F0 transparent transparent transparent; -fx-border-width: 1px; -fx-padding: 10px 0 0 0;">
+                    <Label style="-fx-font-size: 10px; -fx-text-fill: #94A3B8;" text="Document authentifié · Archivage KENEYA" />
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Signé : Dr. Yao Kouassi" />
+                </HBox>
+            </VBox>
+        </VBox>
+
+    </HBox>
+</ScrollPane>

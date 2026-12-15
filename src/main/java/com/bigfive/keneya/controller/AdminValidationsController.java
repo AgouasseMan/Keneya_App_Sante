@@ -1,0 +1,262 @@
+package com.bigfive.keneya.controller;
+
+import com.bigfive.keneya.util.PaginationHelper;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class AdminValidationsController {
+
+    @FXML private Label kpiAttenteLabel;
+    @FXML private Label kpiValidesLabel;
+    @FXML private Label kpiRefusesLabel;
+
+    @FXML private Button tabToutes;
+    @FXML private Button tabAttente;
+    @FXML private Button tabValides;
+    @FXML private Button tabRefuses;
+
+    @FXML private TableView<DemandeMedecinItem> validationsTable;
+    @FXML private TableColumn<DemandeMedecinItem, String> colNom;
+    @FXML private TableColumn<DemandeMedecinItem, String> colOrdre;
+    @FXML private TableColumn<DemandeMedecinItem, String> colSpecialite;
+    @FXML private TableColumn<DemandeMedecinItem, String> colClinique;
+    @FXML private TableColumn<DemandeMedecinItem, String> colDate;
+    @FXML private TableColumn<DemandeMedecinItem, String> colStatut;
+    @FXML private TableColumn<DemandeMedecinItem, String> colActions;
+    @FXML private Label paginationInfoLabel;
+    @FXML private HBox paginationButtonsBox;
+
+    private final ObservableList<DemandeMedecinItem> toutesLesDemandes = FXCollections.observableArrayList();
+    private String filtreStatut = "TOUTES";
+
+    @FXML
+    public void initialize() {
+        colNom.setCellValueFactory(d -> d.getValue().nomProperty());
+        colOrdre.setCellValueFactory(d -> d.getValue().ordreProperty());
+        colSpecialite.setCellValueFactory(d -> d.getValue().specialiteProperty());
+        colClinique.setCellValueFactory(d -> d.getValue().cliniqueProperty());
+        colDate.setCellValueFactory(d -> d.getValue().dateProperty());
+        colStatut.setCellValueFactory(d -> d.getValue().statutProperty());
+
+        colNom.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String nom, boolean empty) {
+                super.updateItem(nom, empty);
+                if (empty || nom == null) {
+                    setText(null);
+                    return;
+                }
+                setText(nom);
+                setStyle("-fx-font-weight: bold; -fx-text-fill: #1E293B;");
+            }
+        });
+
+        colStatut.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                if (empty || statut == null) {
+                    setGraphic(null);
+                    return;
+                }
+                Label badge = new Label(statut);
+                if ("Validé".equalsIgnoreCase(statut)) badge.getStyleClass().add("badge-valide");
+                else if ("Refusé".equalsIgnoreCase(statut)) badge.getStyleClass().add("badge-refuse");
+                else badge.getStyleClass().add("badge-attente");
+                setGraphic(badge);
+                setAlignment(Pos.CENTER_LEFT);
+            }
+        });
+
+        colActions.setCellFactory(col -> new TableCell<>() {
+            private final Button btnDossier = new Button("Dossier");
+            private final Button btnRefuser = new Button("Refuser");
+            private final Button btnValider = new Button("Valider");
+
+            {
+                btnDossier.setStyle("-fx-background-color: #F1F5F9; -fx-text-fill: #334155; -fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 5px; -fx-padding: 4px 9px; -fx-cursor: hand;");
+                btnRefuser.setStyle("-fx-background-color: #FEE2E2; -fx-text-fill: #DC2626; -fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 5px; -fx-padding: 4px 9px; -fx-cursor: hand;");
+                btnValider.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 5px; -fx-padding: 4px 9px; -fx-cursor: hand;");
+
+                btnDossier.setOnAction(e -> ouvrirDossierValidation(getTableView().getItems().get(getIndex())));
+                btnRefuser.setOnAction(e -> {
+                    getTableView().getItems().get(getIndex()).setStatut("Refusé");
+                    appliquerFiltre();
+                });
+                btnValider.setOnAction(e -> {
+                    getTableView().getItems().get(getIndex()).setStatut("Validé");
+                    appliquerFiltre();
+                });
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    DemandeMedecinItem d = getTableView().getItems().get(getIndex());
+                    boolean enAttente = "En attente".equalsIgnoreCase(d.getStatut());
+                    btnRefuser.setVisible(enAttente);
+                    btnRefuser.setManaged(enAttente);
+                    btnValider.setVisible(enAttente);
+                    btnValider.setManaged(enAttente);
+
+                    HBox box = new HBox(6.0, btnDossier, btnValider, btnRefuser);
+                    box.setAlignment(Pos.CENTER_LEFT);
+                    setGraphic(box);
+                }
+            }
+        });
+
+        toutesLesDemandes.addAll(
+                new DemandeMedecinItem("Dr. Aïcha Traoré", "CI-MED-18492", "Cardiologie", "Clinique Farah", "21/06/2024", "En attente", "aicha.traore@keneya.ci", "+225 07 11 22 33 44"),
+                new DemandeMedecinItem("Dr. Serge N'Guessan", "CI-MED-20741", "Dermatologie", "Polyclinique Avicennes", "22/06/2024", "En attente", "serge.nguessan@keneya.ci", "+225 05 66 77 88 99"),
+                new DemandeMedecinItem("Dr. Fatou Bamba", "CI-MED-19884", "Gynécologie", "PISAM Cocody", "23/06/2024", "En attente", "fatou.bamba@keneya.ci", "+225 01 44 55 66 77")
+        );
+
+        appliquerFiltre();
+    }
+
+    @FXML private void filtrerToutes() { filtreStatut = "TOUTES"; activerOnglet(tabToutes); appliquerFiltre(); }
+    @FXML private void filtrerAttente() { filtreStatut = "En attente"; activerOnglet(tabAttente); appliquerFiltre(); }
+    @FXML private void filtrerValides() { filtreStatut = "Validé"; activerOnglet(tabValides); appliquerFiltre(); }
+    @FXML private void filtrerRefuses() { filtreStatut = "Refusé"; activerOnglet(tabRefuses); appliquerFiltre(); }
+
+    private void activerOnglet(Button actif) {
+        for (Button b : List.of(tabToutes, tabAttente, tabValides, tabRefuses)) {
+            b.getStyleClass().removeAll("onglet-role", "onglet-role-actif");
+            b.getStyleClass().add(b == actif ? "onglet-role-actif" : "onglet-role");
+        }
+    }
+
+    private void appliquerFiltre() {
+        List<DemandeMedecinItem> filtres = toutesLesDemandes.stream()
+                .filter(d -> "TOUTES".equals(filtreStatut) || d.getStatut().equalsIgnoreCase(filtreStatut))
+                .collect(Collectors.toList());
+
+        PaginationHelper.paginer(validationsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
+
+        long attente = toutesLesDemandes.stream().filter(d -> "En attente".equalsIgnoreCase(d.getStatut())).count();
+        long valides = toutesLesDemandes.stream().filter(d -> "Validé".equalsIgnoreCase(d.getStatut())).count();
+        long refuses = toutesLesDemandes.stream().filter(d -> "Refusé".equalsIgnoreCase(d.getStatut())).count();
+
+        kpiAttenteLabel.setText(attente + (attente > 1 ? " dossiers" : " dossier"));
+        kpiValidesLabel.setText((86 + valides) + " praticiens");
+        kpiRefusesLabel.setText(refuses + (refuses > 1 ? " dossiers" : " dossier"));
+    }
+
+    private void ouvrirDossierValidation(DemandeMedecinItem d) {
+        Stage modal = new Stage();
+        modal.initModality(Modality.APPLICATION_MODAL);
+        if (validationsTable.getScene() != null) {
+            modal.initOwner(validationsTable.getScene().getWindow());
+        }
+        modal.setTitle("KENEYA — Dossier praticien : " + d.getNom());
+
+        VBox box = new VBox(14.0);
+        box.setPrefWidth(470.0);
+        box.setPadding(new Insets(24.0));
+        box.setStyle("-fx-background-color: #FFFFFF;");
+
+        HBox head = new HBox();
+        head.setAlignment(Pos.CENTER_LEFT);
+        Label titre = new Label(d.getNom());
+        titre.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+        Region sp = new Region();
+        HBox.setHgrow(sp, Priority.ALWAYS);
+        Label badge = new Label(d.getStatut());
+        badge.getStyleClass().add("Validé".equalsIgnoreCase(d.getStatut()) ? "badge-valide"
+                : ("Refusé".equalsIgnoreCase(d.getStatut()) ? "badge-refuse" : "badge-attente"));
+        head.getChildren().addAll(titre, sp, badge);
+
+        VBox details = new VBox(8.0);
+        details.setPadding(new Insets(14.0));
+        details.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px;");
+        details.getChildren().addAll(
+                new Label("Numéro d'ordre national : " + d.getOrdre()),
+                new Label("Spécialité déclarée : " + d.getSpecialite()),
+                new Label("Clinique de rattachement : " + d.getClinique()),
+                new Label("Adresse e-mail : " + d.email),
+                new Label("Téléphone : " + d.telephone),
+                new Label("Justificatifs joints : Diplôme d'État & Attestation Ordre des Médecins (PDF)")
+        );
+
+        HBox actions = new HBox(10.0);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+
+        Button btnFermer = new Button("Fermer");
+        btnFermer.getStyleClass().add("bouton-secondaire");
+        btnFermer.setOnAction(e -> modal.close());
+
+        Button btnRef = new Button("Refuser le dossier");
+        btnRef.getStyleClass().add("bouton-secondaire");
+        btnRef.setStyle("-fx-text-fill: #DC2626;");
+        btnRef.setOnAction(e -> {
+            d.setStatut("Refusé");
+            appliquerFiltre();
+            modal.close();
+        });
+
+        Button btnVal = new Button("Valider et activer le compte");
+        btnVal.getStyleClass().add("bouton-primaire");
+        btnVal.setOnAction(e -> {
+            d.setStatut("Validé");
+            appliquerFiltre();
+            modal.close();
+        });
+
+        actions.getChildren().addAll(btnFermer, btnRef, btnVal);
+        box.getChildren().addAll(head, details, actions);
+
+        Scene scene = new Scene(box);
+        if (getClass().getResource("/css/style.css") != null) {
+            scene.getStylesheets().add(getClass().getResource("/css/style.css").toExternalForm());
+        }
+        modal.setScene(scene);
+        modal.setResizable(false);
+        modal.show();
+    }
+
+    public static class DemandeMedecinItem {
+        private final SimpleStringProperty nom, ordre, specialite, clinique, date, statut;
+        final String email, telephone;
+
+        public DemandeMedecinItem(String nom, String ordre, String specialite, String clinique, String date, String statut, String email, String telephone) {
+            this.nom = new SimpleStringProperty(nom);
+            this.ordre = new SimpleStringProperty(ordre);
+            this.specialite = new SimpleStringProperty(specialite);
+            this.clinique = new SimpleStringProperty(clinique);
+            this.date = new SimpleStringProperty(date);
+            this.statut = new SimpleStringProperty(statut);
+            this.email = email;
+            this.telephone = telephone;
+        }
+
+        public String getNom() { return nom.get(); }
+        public String getOrdre() { return ordre.get(); }
+        public String getSpecialite() { return specialite.get(); }
+        public String getClinique() { return clinique.get(); }
+        public String getStatut() { return statut.get(); }
+        public void setStatut(String s) { this.statut.set(s); }
+
+        public SimpleStringProperty nomProperty() { return nom; }
+        public SimpleStringProperty ordreProperty() { return ordre; }
+        public SimpleStringProperty specialiteProperty() { return specialite; }
+        public SimpleStringProperty cliniqueProperty() { return clinique; }
+        public SimpleStringProperty dateProperty() { return date; }
+        public SimpleStringProperty statutProperty() { return statut; }
+    }
+}
