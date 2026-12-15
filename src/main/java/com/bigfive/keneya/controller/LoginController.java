@@ -22,14 +22,38 @@ public class LoginController {
 
     @FXML private TextField emailField;
     @FXML private PasswordField passwordField;
+    @FXML private TextField passwordVisibleField;
+    @FXML private Button togglePasswordButton;
     @FXML private Label errorLabel;
     @FXML private Button loginButton;
 
     private String selectedRole = "PATIENT";
+    private boolean motDePasseVisible = false;
 
     @FXML
     public void initialize() {
+        if (passwordVisibleField != null && passwordField != null) {
+            passwordVisibleField.textProperty().bindBidirectional(passwordField.textProperty());
+        }
         handleSelectPatient();
+    }
+
+    @FXML
+    private void handleTogglePassword() {
+        motDePasseVisible = !motDePasseVisible;
+
+        passwordVisibleField.setVisible(motDePasseVisible);
+        passwordVisibleField.setManaged(motDePasseVisible);
+
+        passwordField.setVisible(!motDePasseVisible);
+        passwordField.setManaged(!motDePasseVisible);
+
+        togglePasswordButton.setText(motDePasseVisible ? "🙈" : "👁");
+    }
+
+    private String getMotDePasseSaisi() {
+        String valeur = motDePasseVisible ? passwordVisibleField.getText() : passwordField.getText();
+        return valeur == null ? "" : valeur;
     }
 
     @FXML

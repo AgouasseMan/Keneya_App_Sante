@@ -15,7 +15,7 @@ public class MainApp extends Application {
     @Override
     public void start(Stage stage) throws Exception {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
-        Scene scene = new Scene(loader.load(), 1200, 700);
+        Scene scene = new Scene(loader.load(), 1280, 680);
 
         scene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.F11) {
@@ -26,7 +26,6 @@ public class MainApp extends Application {
         stage.setTitle("Kénéya — Gestion Médicale Familiale");
         stage.setScene(scene);
 
-        // Permettre l'agrandissement [□] et le redimensionnement libre
         stage.setResizable(true);
         stage.setMinWidth(960);
         stage.setMinHeight(600);

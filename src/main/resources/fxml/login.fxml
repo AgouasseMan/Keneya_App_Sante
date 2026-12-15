@@ -9,7 +9,7 @@
       xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.bigfive.keneya.controller.LoginController">
 
-    <!-- PANNEAU GAUCHE BLEU MARINE (35% de la largeur) -->
+    <!-- PANNEAU GAUCHE BLEU MARINE -->
     <VBox alignment="TOP_LEFT" minWidth="450.0" prefWidth="450.0"
           style="-fx-background-color: #1B367C;">
         <padding><Insets bottom="48.0" left="44.0" right="44.0" top="48.0" /></padding>
@@ -115,8 +115,18 @@
                 <VBox spacing="6.0">
                     <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"
                            text="Mot de passe" />
-                    <PasswordField fx:id="passwordField" onAction="#handleLogin" prefHeight="38.0"
-                                   promptText="••••••••" styleClass="champ-texte" />
+                    <StackPane prefHeight="38.0"
+                               style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-width: 1px; -fx-border-radius: 6px; -fx-background-radius: 6px;">
+                        <PasswordField fx:id="passwordField" onAction="#handleLogin" prefHeight="38.0"
+                                       promptText="••••••••"
+                                       style="-fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0 38 0 12;" />
+                        <TextField fx:id="passwordVisibleField" onAction="#handleLogin" prefHeight="38.0"
+                                   promptText="••••••••" managed="false" visible="false"
+                                   style="-fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0 38 0 12;" />
+                        <Button fx:id="togglePasswordButton" text="👁" onAction="#handleTogglePassword"
+                                focusTraversable="false" StackPane.alignment="CENTER_RIGHT"
+                                style="-fx-background-color: transparent; -fx-text-fill: #475569; -fx-font-size: 13px; -fx-cursor: hand; -fx-padding: 0 10 0 10;" />
+                    </StackPane>
                 </VBox>
 
                 <Label fx:id="errorLabel" managed="false"
