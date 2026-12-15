@@ -73,7 +73,17 @@ public class LoginController {
             mainController.setRole(selectedRole);
 
             Stage stage = (Stage) loginButton.getScene().getWindow();
+            boolean wasMaximized = stage.isMaximized();
+            boolean wasFullScreen = stage.isFullScreen();
+
             stage.setScene(new Scene(root, 1280, 680));
+            stage.setResizable(true);
+
+            if (wasFullScreen) {
+                stage.setFullScreen(true);
+            } else if (wasMaximized) {
+                stage.setMaximized(true);
+            }
         } catch (Exception e) {
             e.printStackTrace();
             afficherErreur("Impossible d'ouvrir l'espace " + selectedRole + ".");
