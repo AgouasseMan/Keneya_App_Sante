@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane fitToWidth="true" styleClass="scroll-pane"
+            stylesheets="@../css/style.css"
+            xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.bigfive.keneya.controller.AdminParametresController">
+
+    <HBox alignment="TOP_LEFT" spacing="18.0" style="-fx-background-color: #F1F5F9;">
+        <padding><Insets bottom="8.0" left="0.0" right="0.0" top="0.0" /></padding>
+
+        <!-- COLONNE GAUCHE : Menu des paramètres (6 sections identiques à la maquette) -->
+        <VBox prefWidth="250.0" spacing="4.0" styleClass="carte-blanche">
+            <padding><Insets bottom="12.0" left="10.0" right="10.0" top="12.0" /></padding>
+
+            <Button fx:id="navInfos" maxWidth="Infinity" onAction="#afficherInfos" text="Informations générales" />
+            <Button fx:id="navNotifs" maxWidth="Infinity" onAction="#afficherNotifs" text="Notifications" />
+            <Button fx:id="navRoles" maxWidth="Infinity" onAction="#afficherRoles" text="Gestion des rôles" />
+            <Button fx:id="navSecurite" maxWidth="Infinity" onAction="#afficherSecurite" text="Politique de sécurité" />
+            <Button fx:id="navSauvegardes" maxWidth="Infinity" onAction="#afficherSauvegardes" text="Sauvegardes" />
+            <Button fx:id="navSessions" maxWidth="Infinity" onAction="#afficherSessions" text="Gestion des sessions" />
+        </VBox>
+
+        <!-- COLONNE DROITE : Contenu dynamique du paramètre sélectionné -->
+        <VBox fx:id="detailContainer" spacing="16.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
+            <padding><Insets bottom="22.0" left="22.0" right="22.0" top="22.0" /></padding>
+        </VBox>
+
+    </HBox>
+</ScrollPane>

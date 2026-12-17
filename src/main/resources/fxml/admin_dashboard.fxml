@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.SVGPath?>
+
+<ScrollPane fitToWidth="true" styleClass="scroll-pane"
+            stylesheets="@../css/style.css"
+            xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.bigfive.keneya.controller.AdminDashboardController">
+
+    <VBox spacing="18.0" style="-fx-background-color: #F1F5F9;">
+        <padding><Insets bottom="8.0" left="0.0" right="0.0" top="0.0" /></padding>
+
+        <!-- LIGNE 1 : 3 Cartes KPI -->
+        <HBox spacing="16.0">
+            <!-- KPI 1 : Familles inscrites -->
+            <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
+                <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+                <StackPane maxHeight="42.0" maxWidth="42.0" minHeight="42.0" minWidth="42.0"
+                           style="-fx-background-color: #EFF6FF; -fx-background-radius: 10px;">
+                    <SVGPath content="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87"
+                             fill="TRANSPARENT" scaleX="0.78" scaleY="0.78" stroke="#1E3A8A" strokeWidth="1.8" />
+                </StackPane>
+                <VBox spacing="2.0">
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Familles inscrites" />
+                    <Label style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="1 248" />
+                    <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="+48 ce mois" />
+                </VBox>
+            </HBox>
+
+            <!-- KPI 2 : Médecins actifs -->
+            <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
+                <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+                <StackPane maxHeight="42.0" maxWidth="42.0" minHeight="42.0" minWidth="42.0"
+                           style="-fx-background-color: #EFF6FF; -fx-background-radius: 10px;">
+                    <SVGPath content="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4"
+                             fill="TRANSPARENT" scaleX="0.78" scaleY="0.78" stroke="#1E3A8A" strokeWidth="1.8" />
+                </StackPane>
+                <VBox spacing="2.0">
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Médecins actifs" />
+                    <Label style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="86" />
+                    <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="7 validations en attente" />
+                </VBox>
+            </HBox>
+
+            <!-- KPI 3 : Consultations du mois -->
+            <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
+                <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+                <StackPane maxHeight="42.0" maxWidth="42.0" minHeight="42.0" minWidth="42.0"
+                           style="-fx-background-color: #EFF6FF; -fx-background-radius: 10px;">
+                    <SVGPath content="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8"
+                             fill="TRANSPARENT" scaleX="0.78" scaleY="0.78" stroke="#1E3A8A" strokeWidth="1.8" />
+                </StackPane>
+                <VBox spacing="2.0">
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Consultations du mois" />
+                    <Label style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="3 420" />
+                    <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="+12 % par rapport à mai" />
+                </VBox>
+            </HBox>
+        </HBox>
+
+        <!-- LIGNE 2 : Évolution des inscriptions + Médecins par spécialité -->
+        <HBox spacing="16.0">
+            <!-- Carte Gauche : Évolution des inscriptions (Graphique à barres) -->
+            <VBox spacing="16.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
+                <padding><Insets bottom="20.0" left="22.0" right="22.0" top="20.0" /></padding>
+                <Label styleClass="sous-titre" text="Évolution des inscriptions" />
+                <HBox fx:id="barChartContainer" alignment="BOTTOM_CENTER" prefHeight="210.0" spacing="28.0"
+                      style="-fx-padding: 12px 16px 0 16px;" />
+            </VBox>
+
+            <!-- Carte Droite : Médecins par spécialité -->
+            <VBox prefWidth="370.0" spacing="16.0" styleClass="carte-blanche">
+                <padding><Insets bottom="20.0" left="22.0" right="22.0" top="20.0" /></padding>
+                <Label styleClass="sous-titre" text="Médecins par spécialité" />
+                <VBox fx:id="specialitesBarsContainer" spacing="15.0" />
+            </VBox>
+        </HBox>
+
+        <!-- LIGNE 3 : Activités récentes -->
+        <VBox spacing="14.0" styleClass="carte-blanche">
+            <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label styleClass="sous-titre" text="Activités récentes" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Button onAction="#handleVoirHistorique" styleClass="bouton-secondaire" text="Voir tout l'historique" />
+            </HBox>
+
+            <TableView fx:id="activitesTable">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                </columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="colUtilisateur" text="Utilisateur" />
+                    <TableColumn fx:id="colRole" text="Rôle" />
+                    <TableColumn fx:id="colAction" text="Action effectuée" />
+                    <TableColumn fx:id="colDate" text="Date et heure" />
+                </columns>
+            </TableView>
+        </VBox>
+
+    </VBox>
+</ScrollPane>

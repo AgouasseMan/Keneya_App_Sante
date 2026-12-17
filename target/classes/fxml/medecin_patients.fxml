@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane fitToWidth="true" styleClass="scroll-pane"
+            stylesheets="@../css/style.css"
+            xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.bigfive.keneya.controller.MedecinPatientsController">
+
+    <VBox spacing="18.0" style="-fx-background-color: #F1F5F9;">
+        <padding><Insets bottom="8.0" left="0.0" right="0.0" top="0.0" /></padding>
+
+        <!-- Barre de recherche, filtre & création -->
+        <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="carte-blanche">
+            <padding><Insets bottom="14.0" left="18.0" right="18.0" top="14.0" /></padding>
+
+            <TextField fx:id="searchField" prefHeight="36.0" promptText="Rechercher un patient par nom ou téléphone..."
+                       styleClass="champ-texte" HBox.hgrow="ALWAYS" />
+
+            <ComboBox fx:id="groupeSanguinFilterCombo" prefHeight="36.0" prefWidth="175.0"
+                      style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
+
+            <ComboBox fx:id="statutFilterCombo" prefHeight="36.0" prefWidth="165.0"
+                      style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
+
+            <Button minWidth="165.0" onAction="#handleNouveauPatient" prefHeight="36.0"
+                    styleClass="bouton-primaire" text="+ Nouveau patient" />
+        </HBox>
+
+        <!-- Tableau Mes patients -->
+        <VBox spacing="14.0" styleClass="carte-blanche">
+            <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label styleClass="sous-titre" text="Mes patients suivis" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Label fx:id="feedbackLabel" style="-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;" />
+            </HBox>
+
+            <TableView fx:id="patientsTable">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                </columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="colNom" prefWidth="150.0" text="Patient" />
+                    <TableColumn fx:id="colAgeSexe" prefWidth="105.0" text="Âge · Sexe" />
+                    <TableColumn fx:id="colGroupe" prefWidth="95.0" text="Groupe" />
+                    <TableColumn fx:id="colTelephone" prefWidth="140.0" text="Téléphone" />
+                    <TableColumn fx:id="colDerniereVisite" prefWidth="115.0" text="Dernière visite" />
+                    <TableColumn fx:id="colStatut" prefWidth="100.0" text="Suivi" />
+                    <TableColumn fx:id="colActions" minWidth="155.0" prefWidth="165.0" text="Actions" />
+                </columns>
+            </TableView>
+
+            <HBox alignment="CENTER_LEFT">
+                <Label fx:id="paginationInfoLabel" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" />
+                <Region HBox.hgrow="ALWAYS" />
+                <HBox fx:id="paginationButtonsBox" spacing="4.0" />
+            </HBox>
+        </VBox>
+
+    </VBox>
+</ScrollPane>

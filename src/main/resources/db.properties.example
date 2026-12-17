@@ -1,0 +1,4 @@
+# Configuration PostgreSQL locale (ne pas commiter votre mot de passe réel)
+db.url=jdbc:postgresql://localhost:5432/keneya_db
+db.user=postgres
+db.password=
