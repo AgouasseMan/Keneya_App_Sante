@@ -1,6 +1,6 @@
 package com.bigfive.keneya.controller;
 
-import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.service.RendezVousService;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -13,7 +13,7 @@ import javafx.scene.layout.HBox;
 
 public class MedecinDashboardController {
 
-    private final MedecinDAO medecinDAO = new MedecinDAO();
+    private final RendezVousService rendezVousService = new RendezVousService();
 
     @FXML private TableView<ConsultationJourItem> consultationsTable;
     @FXML private TableColumn<ConsultationJourItem, String> colHeure;
@@ -78,7 +78,7 @@ public class MedecinDashboardController {
         ObservableList<ConsultationJourItem> liste = FXCollections.observableArrayList();
         try {
             if (SessionManager.getIdMedecin() > 0) {
-                liste.addAll(medecinDAO.listerConsultationsDashboard(SessionManager.getIdMedecin()));
+                liste.addAll(rendezVousService.listerConsultationsDashboardMedecin(SessionManager.getIdMedecin()));
             }
         } catch (Exception e) {
             e.printStackTrace();

@@ -1,8 +1,8 @@
 package com.bigfive.keneya.controller;
 
-import com.bigfive.keneya.dao.PatientDAO;
 import com.bigfive.keneya.dao.PatientDAO.MedecinChoix;
 import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
+import com.bigfive.keneya.service.RendezVousService;
 import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
@@ -46,7 +46,7 @@ public class PatientRendezVousController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
-    private final PatientDAO patientDAO = new PatientDAO();
+    private final RendezVousService rendezVousService = new RendezVousService();
     private final ObservableList<RdvPatientItem> tousLesRdv = FXCollections.observableArrayList();
     private final Map<String, Integer> membresIds = new LinkedHashMap<>();
     private final Map<String, MedecinChoix> medecinsParLibelle = new LinkedHashMap<>();
@@ -91,7 +91,7 @@ public class PatientRendezVousController {
                     RdvPatientItem r = getTableView().getItems().get(getIndex());
                     try {
                         if (r.getIdRdv() > 0) {
-                            patientDAO.annulerRendezVous(r.getIdRdv());
+                            rendezVousService.annulerRendezVous(r.getIdRdv());
                         }
                         chargerRendezVous();
                         appliquerFiltres();
@@ -134,12 +134,12 @@ public class PatientRendezVousController {
         ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
         try {
             if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                for (MembreChoix m : rendezVousService.listerMembresFamille(SessionManager.getIdFamille())) {
                     membresIds.put(m.nomComplet(), m.idMembre());
                     nomsMembres.add(m.nomComplet());
                 }
             }
-            for (MedecinChoix med : patientDAO.listerMedecinsValides()) {
+            for (MedecinChoix med : rendezVousService.listerMedecinsValides()) {
                 medecinsParLibelle.put(med.libelle(), med);
             }
         } catch (Exception e) {
@@ -151,7 +151,7 @@ public class PatientRendezVousController {
     private void chargerRendezVous() {
         try {
             if (SessionManager.getIdFamille() > 0) {
-                tousLesRdv.setAll(patientDAO.listerRendezVousFamille(SessionManager.getIdFamille()));
+                tousLesRdv.setAll(rendezVousService.listerRendezVousFamille(SessionManager.getIdFamille()));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -264,7 +264,7 @@ public class PatientRendezVousController {
             String motif = tfMotif.getText().trim().isEmpty() ? "Consultation" : tfMotif.getText().trim();
 
             try {
-                patientDAO.reserverRendezVous(medecin, idMembre, date, heure, motif);
+                rendezVousService.reserverRendezVousPatient(medecin, idMembre, date, heure, motif);
                 chargerRendezVous();
                 appliquerFiltres();
                 modal.close();

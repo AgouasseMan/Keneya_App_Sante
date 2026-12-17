@@ -2,6 +2,8 @@ package com.bigfive.keneya.controller;
 
 import com.bigfive.keneya.dao.PatientDAO;
 import com.bigfive.keneya.dao.PatientDAO.DashboardStats;
+import com.bigfive.keneya.service.FactureService;
+import com.bigfive.keneya.service.RendezVousService;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -12,11 +14,10 @@ import javafx.scene.control.*;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 
-import java.util.Locale;
-
 public class PatientDashboardController {
 
     private final PatientDAO patientDAO = new PatientDAO();
+    private final RendezVousService rendezVousService = new RendezVousService();
 
     @FXML private Label kpiRdvValeur;
     @FXML private Label kpiRdvDetail;
@@ -107,11 +108,10 @@ public class PatientDashboardController {
                 kpiVaccinDetail.setText(stats.rappelsVaccins() > 0
                         ? stats.rappelsVaccins() + " rappel(s) prévu(s)"
                         : "Carnet à jour");
-                kpiFactureValeur.setText(String.format(Locale.FRANCE, "%,d FCFA", stats.montantFacturesAPayer())
-                        .replace('\u00A0', ' ').replace('\u202F', ' '));
+                kpiFactureValeur.setText(FactureService.formaterFCFA(stats.montantFacturesAPayer()));
                 kpiFactureDetail.setText(stats.nbFacturesAPayer() + " facture(s) à payer");
 
-                liste.addAll(patientDAO.listerRdvDashboard(idFamille));
+                liste.addAll(rendezVousService.listerRdvDashboardPatient(idFamille));
             }
         } catch (Exception e) {
             e.printStackTrace();

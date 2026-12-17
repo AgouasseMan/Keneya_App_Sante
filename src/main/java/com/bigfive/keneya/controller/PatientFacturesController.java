@@ -1,7 +1,8 @@
 package com.bigfive.keneya.controller;
 
-import com.bigfive.keneya.dao.PatientDAO;
 import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
+import com.bigfive.keneya.service.FactureService;
+import com.bigfive.keneya.service.FactureService.TotauxFactures;
 import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
@@ -18,7 +19,6 @@ import javafx.stage.Stage;
 
 import java.text.Normalizer;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
 public class PatientFacturesController {
@@ -44,7 +44,7 @@ public class PatientFacturesController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
-    private final PatientDAO patientDAO = new PatientDAO();
+    private final FactureService factureService = new FactureService();
     private final ObservableList<FacturePatientItem> toutesLesFactures = FXCollections.observableArrayList();
 
     @FXML
@@ -52,7 +52,7 @@ public class PatientFacturesController {
         ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
         try {
             if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                for (MembreChoix m : factureService.listerMembresFamille(SessionManager.getIdFamille())) {
                     nomsMembres.add(m.nomComplet());
                 }
             }
@@ -150,7 +150,7 @@ public class PatientFacturesController {
     private void chargerFactures() {
         try {
             if (SessionManager.getIdFamille() > 0) {
-                toutesLesFactures.setAll(patientDAO.listerFacturesFamille(SessionManager.getIdFamille()));
+                toutesLesFactures.setAll(factureService.listerFacturesFamille(SessionManager.getIdFamille()));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -167,7 +167,7 @@ public class PatientFacturesController {
         modeDlg.showAndWait().ifPresent(mode -> {
             try {
                 if (f.getIdFacture() > 0) {
-                    patientDAO.payerFacture(f.getIdFacture(), mode);
+                    factureService.payerFacturePatient(f.getIdFacture(), mode);
                 }
                 chargerFactures();
                 appliquerFiltres();
@@ -211,20 +211,11 @@ public class PatientFacturesController {
     }
 
     private void recalculerKPI() {
-        int totalAttente = 0, countAttente = 0, totalPaye = 0, countPaye = 0;
-        for (FacturePatientItem f : toutesLesFactures) {
-            if ("Payée".equalsIgnoreCase(f.getStatut())) {
-                totalPaye += f.getMontantValeur();
-                countPaye++;
-            } else {
-                totalAttente += f.getMontantValeur();
-                countAttente++;
-            }
-        }
-        kpiAttenteMontantLabel.setText(formaterFCFA(totalAttente));
-        kpiAttenteDetailLabel.setText(countAttente + (countAttente > 1 ? " factures en attente" : " facture en attente"));
-        kpiPayeMontantLabel.setText(formaterFCFA(totalPaye));
-        kpiPayeDetailLabel.setText(countPaye + (countPaye > 1 ? " factures réglées" : " facture réglée"));
+        TotauxFactures totaux = factureService.calculerTotauxPatient(toutesLesFactures);
+        kpiAttenteMontantLabel.setText(FactureService.formaterFCFA(totaux.montantAttente()));
+        kpiAttenteDetailLabel.setText(totaux.nbAttente() + (totaux.nbAttente() > 1 ? " factures en attente" : " facture en attente"));
+        kpiPayeMontantLabel.setText(FactureService.formaterFCFA(totaux.montantPaye()));
+        kpiPayeDetailLabel.setText(totaux.nbPaye() + (totaux.nbPaye() > 1 ? " factures réglées" : " facture réglée"));
     }
 
     private void ouvrirDetailFacture(FacturePatientItem f) {
@@ -282,7 +273,7 @@ public class PatientFacturesController {
     }
 
     private static String formaterFCFA(int montant) {
-        return String.format(Locale.FRANCE, "%,d FCFA", montant).replace('\u00A0', ' ').replace('\u202F', ' ');
+        return FactureService.formaterFCFA(montant);
     }
 
     public static class FacturePatientItem {

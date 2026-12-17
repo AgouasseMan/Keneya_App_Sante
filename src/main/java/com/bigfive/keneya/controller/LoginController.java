@@ -1,6 +1,7 @@
 package com.bigfive.keneya.controller;
 
 import com.bigfive.keneya.dao.AuthDAO;
+import com.bigfive.keneya.service.AuthService;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -32,7 +33,7 @@ public class LoginController {
     @FXML private Label errorLabel;
     @FXML private Button loginButton;
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
     private String selectedRole = "PATIENT";
     private boolean motDePasseVisible = false;
 
@@ -96,7 +97,7 @@ public class LoginController {
     @FXML
     private void handleLogin() {
         masquerErreur();
-        AuthDAO.AuthResult auth = authDAO.authentifier(
+        AuthDAO.AuthResult auth = authService.authentifier(
                 emailField.getText(),
                 getMotDePasseSaisi(),
                 selectedRole
@@ -178,16 +179,14 @@ public class LoginController {
         cbGroupe.setValue("O+");
 
         // Champs Médecin
-        List<String> specsDb = authDAO.listerNomsActifs("specialites");
-        if (specsDb.isEmpty()) specsDb = List.of("Médecine Générale", "Pédiatrie", "Cardiologie", "Gynécologie-Obstétrique", "Dermatologie");
+        List<String> specsDb = authService.listerSpecialitesActives();
         ComboBox<String> cbSpec = new ComboBox<>(FXCollections.observableArrayList(specsDb));
         cbSpec.setValue(specsDb.get(0));
         cbSpec.setMaxWidth(Double.MAX_VALUE);
 
         TextField tfOrdre = new TextField(); tfOrdre.setPromptText("Ex : ONMCI-2026-200"); tfOrdre.getStyleClass().add("champ-texte");
 
-        List<String> clinDb = authDAO.listerNomsActifs("cliniques");
-        if (clinDb.isEmpty()) clinDb = List.of("Polyclinique PISAM Cocody", "Clinique Farah Marcory");
+        List<String> clinDb = authService.listerCliniquesActives();
         ComboBox<String> cbClinique = new ComboBox<>(FXCollections.observableArrayList(clinDb));
         cbClinique.setValue(clinDb.get(0));
         cbClinique.setMaxWidth(Double.MAX_VALUE);
@@ -252,12 +251,7 @@ public class LoginController {
 
             AuthDAO.AuthResult res;
             if ("Médecin".equals(cbType.getValue())) {
-                if (tfOrdre.getText().trim().isEmpty()) {
-                    lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
-                    lblFeedback.setText("Le numéro d'ordre est obligatoire pour un médecin.");
-                    return;
-                }
-                res = authDAO.inscrireMedecin(nom, prenom, email, tel, mdp,
+                res = authService.inscrireMedecin(nom, prenom, email, tel, mdp,
                         cbSpec.getValue(), tfOrdre.getText().trim(), cbClinique.getValue(), tfVille.getText().trim());
                 if (res.succes()) {
                     lblFeedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
@@ -268,7 +262,7 @@ public class LoginController {
             } else {
                 String nomFam = tfFamille.getText().trim().isEmpty() ? "Famille " + nom : tfFamille.getText().trim();
                 LocalDate dob = dpNaissance.getValue() != null ? dpNaissance.getValue() : LocalDate.of(1995, 1, 1);
-                res = authDAO.inscrirePatient(nom, prenom, email, tel, mdp, nomFam, dob, cbSexe.getValue(), cbGroupe.getValue());
+                res = authService.inscrirePatient(nom, prenom, email, tel, mdp, nomFam, dob, cbSexe.getValue(), cbGroupe.getValue());
                 if (res.succes()) {
                     lblFeedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
                     lblFeedback.setText("✓ Compte Patient créé ! Vous pouvez maintenant vous connecter.");

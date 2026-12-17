@@ -1,7 +1,7 @@
 package com.bigfive.keneya.controller;
 
-import com.bigfive.keneya.dao.PatientDAO;
 import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
+import com.bigfive.keneya.service.VaccinationService;
 import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
@@ -40,7 +40,7 @@ public class PatientVaccinationsController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
-    private final PatientDAO patientDAO = new PatientDAO();
+    private final VaccinationService vaccinationService = new VaccinationService();
     private final ObservableList<VaccinItem> tousLesVaccins = FXCollections.observableArrayList();
     private final Map<String, Integer> membresIds = new LinkedHashMap<>();
 
@@ -81,7 +81,7 @@ public class PatientVaccinationsController {
                     VaccinItem v = getTableView().getItems().get(getIndex());
                     try {
                         if (v.getIdVaccin() > 0) {
-                            patientDAO.marquerVaccinFait(v.getIdVaccin());
+                            vaccinationService.marquerVaccinFait(v.getIdVaccin());
                         }
                         chargerVaccins();
                         appliquerFiltres();
@@ -121,7 +121,7 @@ public class PatientVaccinationsController {
         ObservableList<String> noms = FXCollections.observableArrayList("Tous les membres");
         try {
             if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                for (MembreChoix m : vaccinationService.listerMembresFamille(SessionManager.getIdFamille())) {
                     membresIds.put(m.nomComplet(), m.idMembre());
                     noms.add(m.nomComplet());
                 }
@@ -135,7 +135,7 @@ public class PatientVaccinationsController {
     private void chargerVaccins() {
         try {
             if (SessionManager.getIdFamille() > 0) {
-                tousLesVaccins.setAll(patientDAO.listerVaccinationsFamille(SessionManager.getIdFamille()));
+                tousLesVaccins.setAll(vaccinationService.listerVaccinationsFamille(SessionManager.getIdFamille()));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -218,7 +218,7 @@ public class PatientVaccinationsController {
             Integer idMembre = cbMembre.getValue() != null ? membresIds.get(cbMembre.getValue()) : null;
             if (!nomV.isEmpty() && idMembre != null) {
                 try {
-                    patientDAO.ajouterVaccination(idMembre, nomV, tfDose.getText().trim());
+                    vaccinationService.ajouterVaccination(idMembre, nomV, tfDose.getText().trim());
                     chargerVaccins();
                     appliquerFiltres();
                     modal.close();

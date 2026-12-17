@@ -1,5 +1,6 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.service.AuthService;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -43,6 +44,7 @@ public class MainLayoutController {
     @FXML private Label notifBadgeLabel;
     @FXML private HBox topProfilBox;
 
+    private final AuthService authService = new AuthService();
     private final List<Button> menuButtons = new ArrayList<>();
     private String espaceLabel = "Espace Famille";
     private String currentRole = "PATIENT";
@@ -469,7 +471,7 @@ public class MainLayoutController {
     @FXML
     private void handleDeconnexion() {
         fermerPopupActif();
-        SessionManager.fermerSession();
+        authService.deconnecter();
         try {
             Parent root = FXMLLoader.load(getClass().getResource("/fxml/login.fxml"));
             Stage stage = (Stage) contentArea.getScene().getWindow();

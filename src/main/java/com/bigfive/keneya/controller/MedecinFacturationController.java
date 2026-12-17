@@ -1,8 +1,9 @@
 package com.bigfive.keneya.controller;
 
-import com.bigfive.keneya.dao.MedecinDAO;
 import com.bigfive.keneya.dao.MedecinDAO.PatientChoix;
 import com.bigfive.keneya.dao.MedecinDAO.ProfilMedecin;
+import com.bigfive.keneya.service.FactureService;
+import com.bigfive.keneya.service.FactureService.TotauxFactures;
 import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
@@ -18,11 +19,8 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -50,14 +48,14 @@ public class MedecinFacturationController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
-    private final MedecinDAO medecinDAO = new MedecinDAO();
+    private final FactureService factureService = new FactureService();
     private final ObservableList<FactureMedecinItem> toutesLesFactures = FXCollections.observableArrayList();
     private final Map<String, Integer> membresIds = new LinkedHashMap<>();
 
     @FXML
     public void initialize() {
         try {
-            for (PatientChoix p : medecinDAO.listerTousLesMembresPourCombo()) {
+            for (PatientChoix p : factureService.listerPatientsFacturables()) {
                 membresIds.put(p.nomComplet(), p.idMembre());
             }
         } catch (Exception e) {
@@ -167,7 +165,7 @@ public class MedecinFacturationController {
     private void chargerFactures() {
         try {
             if (SessionManager.getIdMedecin() > 0) {
-                toutesLesFactures.setAll(medecinDAO.listerFacturesMedecin(SessionManager.getIdMedecin()));
+                toutesLesFactures.setAll(factureService.listerFacturesMedecin(SessionManager.getIdMedecin()));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -189,7 +187,7 @@ public class MedecinFacturationController {
         } catch (NumberFormatException ignored) {}
 
         try {
-            medecinDAO.emettreFacture(SessionManager.getIdMedecin(), idMembre, prestationCombo.getValue(), qte * pu);
+            factureService.emettreFacture(SessionManager.getIdMedecin(), idMembre, prestationCombo.getValue(), qte, pu);
             chargerFactures();
             appliquerFiltre();
         } catch (Exception e) {
@@ -209,23 +207,11 @@ public class MedecinFacturationController {
     }
 
     private void recalculerKPI() {
-        int totalAttente = 0, countAttente = 0;
-        int totalPaye = 0, countPaye = 0;
-
-        for (FactureMedecinItem f : toutesLesFactures) {
-            if ("Payée".equalsIgnoreCase(f.getStatut())) {
-                totalPaye += f.getMontantValeur();
-                countPaye++;
-            } else {
-                totalAttente += f.getMontantValeur();
-                countAttente++;
-            }
-        }
-
-        kpiAttenteMontantLabel.setText(formaterFCFA(totalAttente));
-        kpiAttenteDetailLabel.setText(countAttente + (countAttente > 1 ? " factures en attente" : " facture en attente"));
-        kpiPayeMontantLabel.setText(formaterFCFA(totalPaye));
-        kpiPayeDetailLabel.setText(countPaye + (countPaye > 1 ? " factures réglées" : " facture réglée"));
+        TotauxFactures totaux = factureService.calculerTotauxMedecin(toutesLesFactures);
+        kpiAttenteMontantLabel.setText(FactureService.formaterFCFA(totaux.montantAttente()));
+        kpiAttenteDetailLabel.setText(totaux.nbAttente() + (totaux.nbAttente() > 1 ? " factures en attente" : " facture en attente"));
+        kpiPayeMontantLabel.setText(FactureService.formaterFCFA(totaux.montantPaye()));
+        kpiPayeDetailLabel.setText(totaux.nbPaye() + (totaux.nbPaye() > 1 ? " factures réglées" : " facture réglée"));
     }
 
     private void ouvrirApercuFactureModal(FactureMedecinItem f) {
@@ -284,7 +270,7 @@ public class MedecinFacturationController {
         String nomMed = SessionManager.getNomComplet() != null ? SessionManager.getNomComplet() : "Médecin KENEYA";
         String clinMed = "KENEYA";
         try {
-            ProfilMedecin pm = medecinDAO.chargerProfilMedecin(SessionManager.getIdMedecin());
+            ProfilMedecin pm = factureService.chargerProfilPraticien(SessionManager.getIdMedecin());
             if (pm != null) {
                 nomMed = pm.nomComplet();
                 clinMed = pm.clinique();
@@ -333,7 +319,7 @@ public class MedecinFacturationController {
         btnMarquerPayee.setOnAction(e -> {
             try {
                 if (f.getIdFacture() > 0) {
-                    medecinDAO.encaisserFacture(f.getIdFacture());
+                    factureService.encaisserFactureMedecin(f.getIdFacture());
                 }
                 chargerFactures();
                 appliquerFiltre();
@@ -361,7 +347,7 @@ public class MedecinFacturationController {
     }
 
     private static String formaterFCFA(int montant) {
-        return String.format(Locale.FRANCE, "%,d FCFA", montant).replace('\u00A0', ' ').replace('\u202F', ' ');
+        return FactureService.formaterFCFA(montant);
     }
 
     public static class FactureMedecinItem {

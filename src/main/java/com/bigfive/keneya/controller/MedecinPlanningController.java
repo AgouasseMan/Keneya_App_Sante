@@ -1,7 +1,7 @@
 package com.bigfive.keneya.controller;
 
-import com.bigfive.keneya.dao.MedecinDAO;
 import com.bigfive.keneya.dao.MedecinDAO.PatientChoix;
+import com.bigfive.keneya.service.RendezVousService;
 import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
@@ -43,7 +43,7 @@ public class MedecinPlanningController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
-    private final MedecinDAO medecinDAO = new MedecinDAO();
+    private final RendezVousService rendezVousService = new RendezVousService();
     private final ObservableList<RdvPlanningItem> tousLesRdv = FXCollections.observableArrayList();
     private String filtreStatut = "TOUS";
 
@@ -91,7 +91,7 @@ public class MedecinPlanningController {
                     RdvPlanningItem r = getTableView().getItems().get(getIndex());
                     try {
                         if (r.getIdRdv() > 0) {
-                            medecinDAO.cloturerRendezVous(r.getIdRdv(), "Consultation clôturée", r.getMotif(), 15000.0);
+                            rendezVousService.cloturerRendezVous(r.getIdRdv(), "Consultation clôturée", r.getMotif());
                         }
                         chargerPlanning();
                         feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
@@ -108,7 +108,7 @@ public class MedecinPlanningController {
                     RdvPlanningItem r = getTableView().getItems().get(getIndex());
                     try {
                         if (r.getIdRdv() > 0) {
-                            medecinDAO.annulerRendezVous(r.getIdRdv());
+                            rendezVousService.annulerRendezVous(r.getIdRdv());
                         }
                         chargerPlanning();
                         feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
@@ -152,7 +152,7 @@ public class MedecinPlanningController {
     private void chargerPlanning() {
         try {
             if (SessionManager.getIdMedecin() > 0) {
-                tousLesRdv.setAll(medecinDAO.listerPlanning(SessionManager.getIdMedecin()));
+                tousLesRdv.setAll(rendezVousService.listerPlanningMedecin(SessionManager.getIdMedecin()));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -218,7 +218,7 @@ public class MedecinPlanningController {
 
         ComboBox<PatientChoix> cbPatient = new ComboBox<>();
         try {
-            cbPatient.setItems(FXCollections.observableArrayList(medecinDAO.listerTousLesMembresPourCombo()));
+            cbPatient.setItems(FXCollections.observableArrayList(rendezVousService.listerPatientsDisponibles()));
             if (!cbPatient.getItems().isEmpty()) {
                 cbPatient.setValue(cbPatient.getItems().get(0));
             }
@@ -264,7 +264,7 @@ public class MedecinPlanningController {
             LocalTime heure = LocalTime.of(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]));
             String motif = tfMotif.getText().trim().isEmpty() ? cbType.getValue() + " programmée" : tfMotif.getText().trim();
             try {
-                medecinDAO.planifierRendezVous(SessionManager.getIdMedecin(), patientChoisi.idMembre(), dateChoisie, heure, motif);
+                rendezVousService.planifierRendezVousMedecin(SessionManager.getIdMedecin(), patientChoisi.idMembre(), dateChoisie, heure, motif);
                 chargerPlanning();
                 feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
                 feedbackLabel.setText("✓ Rendez-vous planifié pour " + patientChoisi.nomComplet());

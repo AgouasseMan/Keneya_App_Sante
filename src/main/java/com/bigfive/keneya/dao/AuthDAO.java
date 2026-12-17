@@ -180,7 +180,15 @@ public class AuthDAO {
     }
 
     public List<String> listerNomsActifs(String table) {
-        String sql = "SELECT nom FROM " + table + " WHERE statut = 'Actif' ORDER BY nom";
+        String tableSure;
+        if ("specialites".equals(table)) {
+            tableSure = "specialites";
+        } else if ("cliniques".equals(table)) {
+            tableSure = "cliniques";
+        } else {
+            throw new IllegalArgumentException("Table non autorisée : " + table);
+        }
+        String sql = "SELECT nom FROM " + tableSure + " WHERE statut = 'Actif' ORDER BY nom";
         List<String> res = new ArrayList<>();
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
