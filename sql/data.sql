@@ -75,11 +75,11 @@ CALL sp_inscrire_patient('KADJO', 'Kadjo Joel Timothee', 'kadjo.kadjo@gmail.com'
 CALL sp_inscrire_patient('SILUE', 'Gnenema Aboubacar Kader', 'silue.gnenema@gmail.com', '+225 05 40 50 60 08', 'Passer123!', 'Famille SILUE', '2004-08-25', 'M', 'B+', NULL, NULL);
 CALL sp_inscrire_patient('TAH', 'Guelasse Ariel Yohann Mondesir', 'tah.guelasse@gmail.com', '+225 05 40 50 60 09', 'Passer123!', 'Famille TAH', '2005-02-17', 'M', 'A+', NULL, NULL);
 CALL sp_inscrire_patient('SERI', 'Zadje Ange Michael Emerson', 'seri.zadje@gmail.com', '+225 05 40 50 60 10', 'Passer123!', 'Famille SERI', '2005-10-08', 'M', 'O-', NULL, NULL);
-CALL sp_inscrire_patient('N''DOLI', 'Moaye Marie Eunice Naomi', 'ndoli.moaye@gmail.com', '+225 05 40 50 60 11', 'Famille N''DOLI', '2006-04-29', 'F', 'B-', NULL, NULL);
-CALL sp_inscrire_patient('SEYNOU', 'Fatim', 'seynou.fatim@gmail.com', '+225 05 40 50 60 12', 'Famille SEYNOU', '2006-08-11', 'F', 'O+', NULL, NULL);
+CALL sp_inscrire_patient('N''DOLI', 'Moaye Marie Eunice Naomi', 'ndoli.moaye@gmail.com', '+225 05 40 50 60 11', 'Passer123!', 'Famille N''DOLI', '2006-04-29', 'F', 'B-', NULL, NULL);
+CALL sp_inscrire_patient('SEYNOU', 'Fatim', 'seynou.fatim@gmail.com', '+225 05 40 50 60 12', 'Passer123!', 'Famille SEYNOU', '2006-08-11', 'F', 'O+', NULL, NULL);
 CALL sp_inscrire_patient('TAYE', 'Christ Emmanuel', 'taye.christ@gmail.com', '+225 05 40 50 60 13', 'Passer123!', 'Famille TAYE', '2005-05-21', 'M', 'A+', NULL, NULL);
 CALL sp_inscrire_patient('OUATTARA', 'Pebargnana Nourdine', 'ouattara.pebargnana@gmail.com', '+225 05 40 50 60 14', 'Passer123!', 'Famille OUATTARA', '2004-09-16', 'M', 'B+', NULL, NULL);
-CALL sp_inscrire_patient('N''GORAN', 'Lael Jean Charles', 'ngoran.lael@gmail.com', '+225 05 40 50 60 15', 'Famille N''GORAN', '2005-07-04', 'M', 'O+', NULL, NULL);
+CALL sp_inscrire_patient('N''GORAN', 'Lael Jean Charles', 'ngoran.lael@gmail.com', '+225 05 40 50 60 15', 'Passer123!', 'Famille N''GORAN', '2005-07-04', 'M', 'O+', NULL, NULL);
 
 -- 3. 5 MEDECINS TIRÉS PARMI LE RESTE DE LA LISTE (UTILISATEUR + FICHE MEDECIN)
 CALL sp_inscrire_medecin('DJOCROU', 'Romeo Chris Emmanuel', 'dr.djocrou.romeo@keneya.ci', '+225 01 70 80 90 01', 'Passer123!', 'Cardiologie', 'ONMCI-2026-101', 'Polyclinique PISAM Cocody', 'Abidjan', NULL, NULL);

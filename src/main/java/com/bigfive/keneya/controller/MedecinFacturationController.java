@@ -1,6 +1,10 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.dao.MedecinDAO.PatientChoix;
+import com.bigfive.keneya.dao.MedecinDAO.ProfilMedecin;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -16,8 +20,10 @@ import javafx.stage.Stage;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public class MedecinFacturationController {
@@ -44,15 +50,23 @@ public class MedecinFacturationController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final MedecinDAO medecinDAO = new MedecinDAO();
     private final ObservableList<FactureMedecinItem> toutesLesFactures = FXCollections.observableArrayList();
-    private int compteur = 625;
+    private final Map<String, Integer> membresIds = new LinkedHashMap<>();
 
     @FXML
     public void initialize() {
-        patientCombo.setItems(FXCollections.observableArrayList(
-                "Aya Koné", "Kévin Bamba", "Léa Yapi", "Jean Koné", "Mariam Koné"
-        ));
-        patientCombo.setValue("Aya Koné");
+        try {
+            for (PatientChoix p : medecinDAO.listerTousLesMembresPourCombo()) {
+                membresIds.put(p.nomComplet(), p.idMembre());
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        patientCombo.setItems(FXCollections.observableArrayList(membresIds.keySet()));
+        if (!patientCombo.getItems().isEmpty()) {
+            patientCombo.setValue(patientCombo.getItems().get(0));
+        }
 
         prestationCombo.setItems(FXCollections.observableArrayList(
                 "Consultation de pédiatrie",
@@ -145,17 +159,28 @@ public class MedecinFacturationController {
             }
         });
 
-        toutesLesFactures.addAll(
-                new FactureMedecinItem("FAC-2026-0618", "15/12/2026", "Aya Koné", "Consultation de pédiatrie", 15000, "À payer"),
-                new FactureMedecinItem("FAC-2026-0522", "10/12/2026", "Kévin Bamba", "Consultation de suivi", 15000, "Payée"),
-                new FactureMedecinItem("FAC-2026-0410", "02/12/2026", "Léa Yapi", "Bilan pédiatrique complet", 25000, "Payée")
-        );
+        chargerFactures();
 
         appliquerFiltre();
     }
 
+    private void chargerFactures() {
+        try {
+            if (SessionManager.getIdMedecin() > 0) {
+                toutesLesFactures.setAll(medecinDAO.listerFacturesMedecin(SessionManager.getIdMedecin()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            toutesLesFactures.clear();
+        }
+    }
+
     @FXML
     private void handleEmettreFacture() {
+        String nomPatient = patientCombo.getValue();
+        Integer idMembre = nomPatient != null ? membresIds.get(nomPatient) : null;
+        if (idMembre == null || SessionManager.getIdMedecin() <= 0) return;
+
         int qte = 1;
         int pu = 15000;
         try {
@@ -163,13 +188,14 @@ public class MedecinFacturationController {
             pu = Math.max(0, Integer.parseInt(prixField.getText().trim().replace(" ", "")));
         } catch (NumberFormatException ignored) {}
 
-        String dateAuj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        String num = "FAC-2026-0" + (compteur++);
-
-        toutesLesFactures.add(0, new FactureMedecinItem(
-                num, dateAuj, patientCombo.getValue(), prestationCombo.getValue(), qte * pu, "À payer"
-        ));
-        appliquerFiltre();
+        try {
+            medecinDAO.emettreFacture(SessionManager.getIdMedecin(), idMembre, prestationCombo.getValue(), qte * pu);
+            chargerFactures();
+            appliquerFiltre();
+        } catch (Exception e) {
+            e.printStackTrace();
+            new Alert(Alert.AlertType.ERROR, "Erreur lors de l'émission de la facture : " + e.getMessage(), ButtonType.OK).showAndWait();
+        }
     }
 
     private void appliquerFiltre() {
@@ -255,9 +281,18 @@ public class MedecinFacturationController {
         HBox.setHgrow(colMed, Priority.ALWAYS);
         Label lMedTit = new Label("PRATICIEN ÉMETTEUR");
         lMedTit.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #64748B;");
-        Label lMedVal = new Label("Dr. Yao Kouassi");
+        String nomMed = SessionManager.getNomComplet() != null ? SessionManager.getNomComplet() : "Médecin KENEYA";
+        String clinMed = "KENEYA";
+        try {
+            ProfilMedecin pm = medecinDAO.chargerProfilMedecin(SessionManager.getIdMedecin());
+            if (pm != null) {
+                nomMed = pm.nomComplet();
+                clinMed = pm.clinique();
+            }
+        } catch (Exception ignored) {}
+        Label lMedVal = new Label(nomMed);
         lMedVal.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
-        Label lClin = new Label("Polyclinique PISAM Cocody");
+        Label lClin = new Label(clinMed);
         lClin.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         colMed.getChildren().addAll(lMedTit, lMedVal, lClin);
         parties.getChildren().addAll(colPat, colMed);
@@ -296,9 +331,17 @@ public class MedecinFacturationController {
         btnMarquerPayee.setVisible(!"Payée".equalsIgnoreCase(f.getStatut()));
         btnMarquerPayee.setManaged(!"Payée".equalsIgnoreCase(f.getStatut()));
         btnMarquerPayee.setOnAction(e -> {
-            f.setStatut("Payée");
-            appliquerFiltre();
-            modal.close();
+            try {
+                if (f.getIdFacture() > 0) {
+                    medecinDAO.encaisserFacture(f.getIdFacture());
+                }
+                chargerFactures();
+                appliquerFiltre();
+                modal.close();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                new Alert(Alert.AlertType.ERROR, "Erreur encaissement : " + ex.getMessage(), ButtonType.OK).showAndWait();
+            }
         });
 
         Button btnFermer = new Button("Fermer");
@@ -322,10 +365,16 @@ public class MedecinFacturationController {
     }
 
     public static class FactureMedecinItem {
+        private final int idFacture;
         private final SimpleStringProperty numero, date, patient, prestation, montantTexte, statut;
         private int montantValeur;
 
         public FactureMedecinItem(String numero, String date, String patient, String prestation, int montantValeur, String statut) {
+            this(0, numero, date, patient, prestation, montantValeur, statut);
+        }
+
+        public FactureMedecinItem(int idFacture, String numero, String date, String patient, String prestation, int montantValeur, String statut) {
+            this.idFacture = idFacture;
             this.numero = new SimpleStringProperty(numero);
             this.date = new SimpleStringProperty(date);
             this.patient = new SimpleStringProperty(patient);
@@ -334,6 +383,8 @@ public class MedecinFacturationController {
             this.montantTexte = new SimpleStringProperty(formaterFCFA(montantValeur));
             this.statut = new SimpleStringProperty(statut);
         }
+
+        public int getIdFacture() { return idFacture; }
 
         public String getNumero() { return numero.get(); }
         public String getDate() { return date.get(); }

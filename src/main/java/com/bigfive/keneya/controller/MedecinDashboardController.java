@@ -1,5 +1,7 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -10,6 +12,8 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 
 public class MedecinDashboardController {
+
+    private final MedecinDAO medecinDAO = new MedecinDAO();
 
     @FXML private TableView<ConsultationJourItem> consultationsTable;
     @FXML private TableColumn<ConsultationJourItem, String> colHeure;
@@ -71,18 +75,23 @@ public class MedecinDashboardController {
             }
         });
 
-        ObservableList<ConsultationJourItem> liste = FXCollections.observableArrayList(
-                new ConsultationJourItem("09h00", "Aya Koné", "4 ans", "Fièvre et toux", "PISAM Cocody", "Confirmé"),
-                new ConsultationJourItem("10h30", "Kévin Bamba", "2 ans", "Consultation de suivi", "PISAM Cocody", "Confirmé"),
-                new ConsultationJourItem("14h00", "Léa Yapi", "6 ans", "Rappel vaccinal", "Clinique Danga", "En attente")
-        );
+        ObservableList<ConsultationJourItem> liste = FXCollections.observableArrayList();
+        try {
+            if (SessionManager.getIdMedecin() > 0) {
+                liste.addAll(medecinDAO.listerConsultationsDashboard(SessionManager.getIdMedecin()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
         consultationsTable.setItems(liste);
-        double h = 40.0 + (liste.size() * 46.0);
+        double h = 40.0 + (Math.max(1, liste.size()) * 46.0);
         consultationsTable.setPrefHeight(h);
         consultationsTable.setMinHeight(h);
         consultationsTable.setMaxHeight(h);
-        paginationInfoLabel.setText("Affichage de 1 à " + liste.size() + " sur " + liste.size() + " éléments");
+        paginationInfoLabel.setText(liste.isEmpty()
+                ? "Aucun rendez-vous programmé"
+                : "Affichage de 1 à " + liste.size() + " sur " + liste.size() + " éléments");
     }
 
     @FXML

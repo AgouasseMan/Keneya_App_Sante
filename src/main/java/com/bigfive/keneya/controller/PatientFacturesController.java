@@ -1,6 +1,9 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -13,6 +16,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -24,6 +28,7 @@ public class PatientFacturesController {
     @FXML private Label kpiPayeMontantLabel;
     @FXML private Label kpiPayeDetailLabel;
 
+    @FXML private TextField searchFactureField;
     @FXML private ComboBox<String> membreFilterCombo;
     @FXML private ComboBox<String> statutFilterCombo;
 
@@ -39,11 +44,22 @@ public class PatientFacturesController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final PatientDAO patientDAO = new PatientDAO();
     private final ObservableList<FacturePatientItem> toutesLesFactures = FXCollections.observableArrayList();
 
     @FXML
     public void initialize() {
-        membreFilterCombo.setItems(FXCollections.observableArrayList("Tous les membres", "Jean Koné", "Mariam Koné", "Aya Koné", "Kévin Bamba"));
+        ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                    nomsMembres.add(m.nomComplet());
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        membreFilterCombo.setItems(nomsMembres);
         membreFilterCombo.setValue("Tous les membres");
 
         statutFilterCombo.setItems(FXCollections.observableArrayList("Tous les statuts", "À payer", "Payée"));
@@ -100,11 +116,7 @@ public class PatientFacturesController {
                 btnPayer.setStyle("-fx-padding: 4px 10px; -fx-font-size: 11px; -fx-cursor: hand;");
 
                 btnVoir.setOnAction(e -> ouvrirDetailFacture(getTableView().getItems().get(getIndex())));
-                btnPayer.setOnAction(e -> {
-                    FacturePatientItem f = getTableView().getItems().get(getIndex());
-                    f.setStatut("Payée");
-                    appliquerFiltres();
-                });
+                btnPayer.setOnAction(e -> payerFacture(getTableView().getItems().get(getIndex())));
             }
 
             @Override
@@ -124,25 +136,74 @@ public class PatientFacturesController {
             }
         });
 
-        toutesLesFactures.addAll(
-                new FacturePatientItem("FAC-2026-0618", "15/12/2026", "Aya Koné", "Dr. Yao Kouassi", "Consultation de pédiatrie", 15000, "À payer"),
-                new FacturePatientItem("FAC-2026-0522", "10/12/2026", "Kévin Bamba", "Dr. Yao Kouassi", "Consultation de suivi", 15000, "Payée"),
-                new FacturePatientItem("FAC-2026-0410", "02/12/2026", "Jean Koné", "Dr. Aïcha Traoré", "Bilan cardiologique", 25000, "Payée")
-        );
+        chargerFactures();
 
+        if (searchFactureField != null) {
+            searchFactureField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltres());
+        }
         membreFilterCombo.setOnAction(e -> appliquerFiltres());
         statutFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private void chargerFactures() {
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                toutesLesFactures.setAll(patientDAO.listerFacturesFamille(SessionManager.getIdFamille()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            toutesLesFactures.clear();
+        }
+    }
+
+    private void payerFacture(FacturePatientItem f) {
+        if (f == null) return;
+        ChoiceDialog<String> modeDlg = new ChoiceDialog<>("Wave", List.of("Wave", "Orange Money", "Carte", "Espèces"));
+        modeDlg.setTitle("KENEYA — Paiement de facture");
+        modeDlg.setHeaderText("Régler " + f.getNumero() + " (" + f.getMontantTexte() + ")");
+        modeDlg.setContentText("Mode de paiement :");
+        modeDlg.showAndWait().ifPresent(mode -> {
+            try {
+                if (f.getIdFacture() > 0) {
+                    patientDAO.payerFacture(f.getIdFacture(), mode);
+                }
+                chargerFactures();
+                appliquerFiltres();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                new Alert(Alert.AlertType.ERROR, "Erreur paiement : " + ex.getMessage(), ButtonType.OK).showAndWait();
+            }
+        });
+    }
+
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
         String membre = membreFilterCombo.getValue();
         String statut = statutFilterCombo.getValue();
+        String recherche = (searchFactureField != null) ? normaliser(searchFactureField.getText()) : "";
 
         List<FacturePatientItem> filtres = toutesLesFactures.stream()
-                .filter(f -> membre == null || "Tous les membres".equals(membre) || f.getMembre().equalsIgnoreCase(membre))
-                .filter(f -> statut == null || "Tous les statuts".equals(statut) || f.getStatut().equalsIgnoreCase(statut))
+                .filter(f -> membre == null || "Tous les membres".equals(membre) || normaliser(f.getMembre()).equals(normaliser(membre)))
+                .filter(f -> statut == null || "Tous les statuts".equals(statut) || normaliser(f.getStatut()).equals(normaliser(statut)))
+                .filter(f -> recherche.isEmpty()
+                        || normaliser(f.getNumero()).contains(recherche)
+                        || normaliser(f.getDate()).contains(recherche)
+                        || normaliser(f.getMembre()).contains(recherche)
+                        || normaliser(f.getPraticien()).contains(recherche)
+                        || normaliser(f.getPrestation()).contains(recherche)
+                        || normaliser(f.getMontantTexte()).contains(recherche)
+                        || normaliser(f.getStatut()).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(facturesTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -204,8 +265,7 @@ public class PatientFacturesController {
         btnRegler.setVisible(!"Payée".equalsIgnoreCase(f.getStatut()));
         btnRegler.setManaged(!"Payée".equalsIgnoreCase(f.getStatut()));
         btnRegler.setOnAction(e -> {
-            f.setStatut("Payée");
-            appliquerFiltres();
+            payerFacture(f);
             modal.close();
         });
 
@@ -226,10 +286,16 @@ public class PatientFacturesController {
     }
 
     public static class FacturePatientItem {
+        private final int idFacture;
         private final SimpleStringProperty numero, date, membre, praticien, prestation, montantTexte, statut;
         private final int montantValeur;
 
         public FacturePatientItem(String numero, String date, String membre, String praticien, String prestation, int montantValeur, String statut) {
+            this(0, numero, date, membre, praticien, prestation, montantValeur, statut);
+        }
+
+        public FacturePatientItem(int idFacture, String numero, String date, String membre, String praticien, String prestation, int montantValeur, String statut) {
+            this.idFacture = idFacture;
             this.numero = new SimpleStringProperty(numero);
             this.date = new SimpleStringProperty(date);
             this.membre = new SimpleStringProperty(membre);
@@ -239,6 +305,8 @@ public class PatientFacturesController {
             this.montantTexte = new SimpleStringProperty(formaterFCFA(montantValeur));
             this.statut = new SimpleStringProperty(statut);
         }
+
+        public int getIdFacture() { return idFacture; }
 
         public String getNumero() { return numero.get(); }
         public String getDate() { return date.get(); }

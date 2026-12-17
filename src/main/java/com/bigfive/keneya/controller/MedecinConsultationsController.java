@@ -1,6 +1,10 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.dao.MedecinDAO.PatientChoix;
+import com.bigfive.keneya.dao.MedecinDAO.ProfilMedecin;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -14,6 +18,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -35,13 +40,22 @@ public class MedecinConsultationsController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final MedecinDAO medecinDAO = new MedecinDAO();
     private final ObservableList<ConsultationItem> toutesLesConsultations = FXCollections.observableArrayList();
+    private List<PatientChoix> membresDisponibles = List.of();
 
     @FXML
     public void initialize() {
-        patientFilterCombo.setItems(FXCollections.observableArrayList(
-                "Tous les patients", "Aya Koné", "Kévin Bamba", "Léa Yapi", "Jean Koné"
-        ));
+        try {
+            membresDisponibles = medecinDAO.listerTousLesMembresPourCombo();
+        } catch (Exception e) {
+            e.printStackTrace();
+            membresDisponibles = List.of();
+        }
+
+        ObservableList<String> nomsPatients = FXCollections.observableArrayList("Tous les patients");
+        membresDisponibles.forEach(m -> nomsPatients.add(m.nomComplet()));
+        patientFilterCombo.setItems(nomsPatients);
         patientFilterCombo.setValue("Tous les patients");
 
         colDate.setCellValueFactory(d -> d.getValue().dateProperty());
@@ -76,25 +90,52 @@ public class MedecinConsultationsController {
             }
         });
 
-        toutesLesConsultations.addAll(
-                new ConsultationItem("15/12/2026", "Aya Koné", "Rhinopharyngite aiguë", "Paracétamol pédiatrique 250 mg + Lavage nasal", "22/12/2026", "Poids : 21 kg · Température : 38,2 °C"),
-                new ConsultationItem("10/12/2026", "Kévin Bamba", "Bronchite légère", "Salbutamol inhalation 2 bouffées si gêne", "10/01/2027", "Auscultation pulmonaire claire en fin de visite"),
-                new ConsultationItem("02/12/2026", "Léa Yapi", "Bilan pédiatrique annuel", "Vitamine D3 1000 UI / jour pendant 3 mois", "02/06/2027", "Courbe de croissance harmonieuse")
-        );
+        chargerConsultations();
 
-        searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        if (searchField != null) {
+            searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        }
         patientFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private void chargerConsultations() {
+        try {
+            if (SessionManager.getIdMedecin() > 0) {
+                toutesLesConsultations.setAll(medecinDAO.listerConsultations(SessionManager.getIdMedecin()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            toutesLesConsultations.clear();
+        }
+    }
+
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = (searchField != null) ? normaliser(searchField.getText()) : "";
         String patient = patientFilterCombo.getValue();
 
         List<ConsultationItem> filtres = toutesLesConsultations.stream()
-                .filter(c -> q.isEmpty() || c.getPatient().toLowerCase().contains(q) || c.getDiagnostic().toLowerCase().contains(q))
-                .filter(c -> patient == null || "Tous les patients".equals(patient) || c.getPatient().equalsIgnoreCase(patient))
+                .filter(c -> q.isEmpty()
+                        || normaliser(c.getPatient()).contains(q)
+                        || normaliser(c.getDiagnostic()).contains(q)
+                        || normaliser(c.getPrescription()).contains(q)
+                        || normaliser(c.getDate()).contains(q)
+                        || normaliser(c.getControle()).contains(q)
+                        || normaliser(c.constantes).contains(q))
+                .filter(c -> patient == null
+                        || "Tous les patients".equals(patient)
+                        || normaliser(c.getPatient()).equals(normaliser(patient)))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(consultationsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -115,8 +156,10 @@ public class MedecinConsultationsController {
         Label titre = new Label("Enregistrer un compte-rendu médical");
         titre.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
-        ComboBox<String> cbPatient = new ComboBox<>(FXCollections.observableArrayList("Aya Koné", "Kévin Bamba", "Léa Yapi", "Jean Koné"));
-        cbPatient.setValue("Aya Koné");
+        ComboBox<PatientChoix> cbPatient = new ComboBox<>(FXCollections.observableArrayList(membresDisponibles));
+        if (!membresDisponibles.isEmpty()) {
+            cbPatient.setValue(membresDisponibles.get(0));
+        }
         cbPatient.setMaxWidth(Double.MAX_VALUE);
         cbPatient.setPrefHeight(36.0);
 
@@ -140,19 +183,23 @@ public class MedecinConsultationsController {
         btnSave.getStyleClass().add("bouton-primaire");
         btnSave.setOnAction(e -> {
             String diag = tfDiag.getText().trim();
-            if (!diag.isEmpty()) {
-                String auj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                toutesLesConsultations.add(0, new ConsultationItem(
-                        auj,
-                        cbPatient.getValue(),
-                        diag,
-                        taOrdonnance.getText().trim().isEmpty() ? "Conseils hygiéno-diététiques" : taOrdonnance.getText().trim(),
-                        tfControle.getText().trim().isEmpty() ? "—" : tfControle.getText().trim(),
-                        tfConstantes.getText().trim().isEmpty() ? "Constantes normales" : tfConstantes.getText().trim()
-                ));
-                feedbackLabel.setText("✓ Consultation et ordonnance enregistrées pour " + cbPatient.getValue());
-                appliquerFiltres();
-                modal.close();
+            PatientChoix patientChoisi = cbPatient.getValue();
+            if (!diag.isEmpty() && patientChoisi != null) {
+                String rx = taOrdonnance.getText().trim().isEmpty() ? "Conseils hygiéno-diététiques" : taOrdonnance.getText().trim();
+                String ctrl = tfControle.getText().trim().isEmpty() ? "—" : tfControle.getText().trim();
+                String cst = tfConstantes.getText().trim().isEmpty() ? "Constantes normales" : tfConstantes.getText().trim();
+                try {
+                    medecinDAO.enregistrerConsultation(SessionManager.getIdMedecin(), patientChoisi.idMembre(), diag, rx, cst, ctrl);
+                    chargerConsultations();
+                    feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    feedbackLabel.setText("✓ Consultation et ordonnance enregistrées pour " + patientChoisi.nomComplet());
+                    appliquerFiltres();
+                    modal.close();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    feedbackLabel.setText("Erreur enregistrement : " + ex.getMessage());
+                }
             }
         });
 
@@ -187,9 +234,18 @@ public class MedecinConsultationsController {
 
         HBox head = new HBox();
         VBox med = new VBox(2.0);
-        Label lDoc = new Label("Dr. Yao Kouassi");
+        String nomMedecin = SessionManager.getNomComplet() != null ? SessionManager.getNomComplet() : "Médecin KENEYA";
+        String specClin = "KENEYA";
+        try {
+            ProfilMedecin pm = medecinDAO.chargerProfilMedecin(SessionManager.getIdMedecin());
+            if (pm != null) {
+                nomMedecin = pm.nomComplet();
+                specClin = pm.specialite() + " · " + pm.clinique();
+            }
+        } catch (Exception ignored) {}
+        Label lDoc = new Label(nomMedecin);
         lDoc.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E3A8A;");
-        Label lSpec = new Label("Pédiatrie · Polyclinique PISAM Cocody");
+        Label lSpec = new Label(specClin);
         lSpec.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         med.getChildren().addAll(lDoc, lSpec);
 

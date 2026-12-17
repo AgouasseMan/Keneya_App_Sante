@@ -1,5 +1,6 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.AdminDAO;
 import com.bigfive.keneya.util.PaginationHelper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -14,8 +15,13 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
+import java.util.List;
+import java.util.stream.Collectors;
+
 public class AdminReferentielController {
 
+    @FXML private TextField searchSpecField;
     @FXML private TableView<SpecialiteItem> specialitesTable;
     @FXML private TableColumn<SpecialiteItem, String> colSpecNom;
     @FXML private TableColumn<SpecialiteItem, String> colSpecDesc;
@@ -24,6 +30,7 @@ public class AdminReferentielController {
     @FXML private Label specPaginationLabel;
     @FXML private HBox specPaginationButtonsBox;
 
+    @FXML private TextField searchClinField;
     @FXML private TableView<CliniqueRefItem> cliniquesTable;
     @FXML private TableColumn<CliniqueRefItem, String> colClinNom;
     @FXML private TableColumn<CliniqueRefItem, String> colClinVille;
@@ -35,6 +42,7 @@ public class AdminReferentielController {
     @FXML private Label clinPaginationLabel;
     @FXML private HBox clinPaginationButtonsBox;
 
+    private final AdminDAO adminDAO = new AdminDAO();
     private final ObservableList<SpecialiteItem> specialites = FXCollections.observableArrayList();
     private final ObservableList<CliniqueRefItem> cliniques = FXCollections.observableArrayList();
 
@@ -42,6 +50,23 @@ public class AdminReferentielController {
     public void initialize() {
         initialiserTableSpecialites();
         initialiserTableCliniques();
+
+        if (searchSpecField != null) {
+            searchSpecField.textProperty().addListener((obs, oldVal, newVal) -> rafraichirTableSpecialites());
+        }
+        if (searchClinField != null) {
+            searchClinField.textProperty().addListener((obs, oldVal, newVal) -> rafraichirTableCliniques());
+        }
+    }
+
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
     }
 
     private void initialiserTableSpecialites() {
@@ -79,13 +104,17 @@ public class AdminReferentielController {
             }
         });
 
-        specialites.addAll(
-                new SpecialiteItem("Pédiatrie", "Soins médicaux des enfants", "Actif"),
-                new SpecialiteItem("Médecine générale", "Soins primaires et suivi", "Actif"),
-                new SpecialiteItem("Cardiologie", "Maladies cardiovasculaires", "Actif")
-        );
+        chargerSpecialites();
 
         rafraichirTableSpecialites();
+    }
+
+    private void chargerSpecialites() {
+        try {
+            specialites.setAll(adminDAO.listerSpecialites());
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void initialiserTableCliniques() {
@@ -126,12 +155,17 @@ public class AdminReferentielController {
             }
         });
 
-        cliniques.addAll(
-                new CliniqueRefItem("Polyclinique PISAM", "Abidjan", "Cocody", "Boulevard Latrille", "+225 27 22 48 31 31", "Actif"),
-                new CliniqueRefItem("Clinique Médicale Danga", "Abidjan", "Cocody", "Rue des Jardins", "+225 27 22 44 10 10", "Actif")
-        );
+        chargerCliniques();
 
         rafraichirTableCliniques();
+    }
+
+    private void chargerCliniques() {
+        try {
+            cliniques.setAll(adminDAO.listerCliniquesRef());
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     @FXML
@@ -188,15 +222,16 @@ public class AdminReferentielController {
             String n = tfNom.getText().trim();
             String d = tfDesc.getText().trim();
             if (!n.isEmpty()) {
-                if (existant == null) {
-                    specialites.add(new SpecialiteItem(n, d.isEmpty() ? "Suivi spécialisé" : d, cbStatut.getValue()));
-                } else {
-                    existant.setNom(n);
-                    existant.setDescription(d);
-                    existant.setStatut(cbStatut.getValue());
+                try {
+                    int id = existant == null ? 0 : existant.getIdSpecialite();
+                    adminDAO.enregistrerSpecialite(id, n, d.isEmpty() ? "Suivi spécialisé" : d, cbStatut.getValue());
+                    chargerSpecialites();
+                    rafraichirTableSpecialites();
+                    modal.close();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    new Alert(Alert.AlertType.ERROR, "Erreur spécialité : " + ex.getMessage(), ButtonType.OK).showAndWait();
                 }
-                rafraichirTableSpecialites();
-                modal.close();
             }
         });
 
@@ -257,19 +292,17 @@ public class AdminReferentielController {
         btnSave.setOnAction(e -> {
             String n = tfNom.getText().trim();
             if (!n.isEmpty()) {
-                if (existant == null) {
-                    cliniques.add(new CliniqueRefItem(n, tfVille.getText().trim(), tfCommune.getText().trim(),
-                            tfAdresse.getText().trim(), tfTel.getText().trim(), cbStatut.getValue()));
-                } else {
-                    existant.setNom(n);
-                    existant.setVille(tfVille.getText().trim());
-                    existant.setCommune(tfCommune.getText().trim());
-                    existant.setAdresse(tfAdresse.getText().trim());
-                    existant.setTelephone(tfTel.getText().trim());
-                    existant.setStatut(cbStatut.getValue());
+                try {
+                    int id = existant == null ? 0 : existant.getIdClinique();
+                    adminDAO.enregistrerClinique(id, n, tfVille.getText().trim(), tfCommune.getText().trim(),
+                            tfAdresse.getText().trim(), tfTel.getText().trim(), cbStatut.getValue());
+                    chargerCliniques();
+                    rafraichirTableCliniques();
+                    modal.close();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    new Alert(Alert.AlertType.ERROR, "Erreur clinique : " + ex.getMessage(), ButtonType.OK).showAndWait();
                 }
-                rafraichirTableCliniques();
-                modal.close();
             }
         });
 
@@ -303,21 +336,48 @@ public class AdminReferentielController {
     }
 
     private void rafraichirTableSpecialites() {
-        PaginationHelper.paginer(specialitesTable, specialites, specPaginationLabel, specPaginationButtonsBox, 8, 1);
+        String q = (searchSpecField != null) ? normaliser(searchSpecField.getText()) : "";
+        List<SpecialiteItem> filtres = specialites.stream()
+                .filter(s -> q.isEmpty()
+                        || normaliser(s.getNom()).contains(q)
+                        || normaliser(s.getDescription()).contains(q)
+                        || normaliser(s.getStatut()).contains(q))
+                .collect(Collectors.toList());
+
+        PaginationHelper.paginer(specialitesTable, filtres, specPaginationLabel, specPaginationButtonsBox, 8, 1);
     }
 
     private void rafraichirTableCliniques() {
-        PaginationHelper.paginer(cliniquesTable, cliniques, clinPaginationLabel, clinPaginationButtonsBox, 8, 1);
+        String q = (searchClinField != null) ? normaliser(searchClinField.getText()) : "";
+        List<CliniqueRefItem> filtres = cliniques.stream()
+                .filter(c -> q.isEmpty()
+                        || normaliser(c.getNom()).contains(q)
+                        || normaliser(c.getVille()).contains(q)
+                        || normaliser(c.getCommune()).contains(q)
+                        || normaliser(c.getAdresse()).contains(q)
+                        || normaliser(c.getTelephone()).contains(q)
+                        || normaliser(c.getStatut()).contains(q))
+                .collect(Collectors.toList());
+
+        PaginationHelper.paginer(cliniquesTable, filtres, clinPaginationLabel, clinPaginationButtonsBox, 8, 1);
     }
 
     public static class SpecialiteItem {
+        private final int idSpecialite;
         private final SimpleStringProperty nom, description, statut;
 
         public SpecialiteItem(String nom, String description, String statut) {
+            this(0, nom, description, statut);
+        }
+
+        public SpecialiteItem(int idSpecialite, String nom, String description, String statut) {
+            this.idSpecialite = idSpecialite;
             this.nom = new SimpleStringProperty(nom);
             this.description = new SimpleStringProperty(description);
             this.statut = new SimpleStringProperty(statut);
         }
+
+        public int getIdSpecialite() { return idSpecialite; }
 
         public String getNom() { return nom.get(); }
         public void setNom(String v) { nom.set(v); }
@@ -332,9 +392,15 @@ public class AdminReferentielController {
     }
 
     public static class CliniqueRefItem {
+        private final int idClinique;
         private final SimpleStringProperty nom, ville, commune, adresse, telephone, statut;
 
         public CliniqueRefItem(String nom, String ville, String commune, String adresse, String telephone, String statut) {
+            this(0, nom, ville, commune, adresse, telephone, statut);
+        }
+
+        public CliniqueRefItem(int idClinique, String nom, String ville, String commune, String adresse, String telephone, String statut) {
+            this.idClinique = idClinique;
             this.nom = new SimpleStringProperty(nom);
             this.ville = new SimpleStringProperty(ville);
             this.commune = new SimpleStringProperty(commune);
@@ -342,6 +408,8 @@ public class AdminReferentielController {
             this.telephone = new SimpleStringProperty(telephone);
             this.statut = new SimpleStringProperty(statut);
         }
+
+        public int getIdClinique() { return idClinique; }
 
         public String getNom() { return nom.get(); }
         public void setNom(String v) { nom.set(v); }

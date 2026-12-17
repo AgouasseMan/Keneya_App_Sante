@@ -1,5 +1,8 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -27,7 +30,9 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -48,13 +53,24 @@ public class PatientDocumentsController {
     @FXML private TableColumn<DocumentItem, String> colActions;
     @FXML private Label paginationInfoLabel;
 
+    private final PatientDAO patientDAO = new PatientDAO();
     private final ObservableList<DocumentItem> tousLesDocuments = FXCollections.observableArrayList();
+    private final Map<String, Integer> membresIds = new LinkedHashMap<>();
 
     @FXML
     public void initialize() {
-        membreCombo.setItems(FXCollections.observableArrayList(
-                "Tous les membres", "Jean Koné", "Mariam Koné", "Aya Koné", "Kévin Koné"
-        ));
+        ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                    membresIds.put(m.nomComplet(), m.idMembre());
+                    nomsMembres.add(m.nomComplet());
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        membreCombo.setItems(nomsMembres);
         membreCombo.setValue("Tous les membres");
 
         categorieCombo.setItems(FXCollections.observableArrayList(
@@ -150,43 +166,14 @@ public class PatientDocumentsController {
     }
 
     private void chargerDonneesInitiales() {
-        tousLesDocuments.addAll(
-                new DocumentItem(
-                        "Ordonnance_Aya_180624.pdf", "Aya Koné", "Ordonnance", "18/06/2024", "Dr. Yao Kouassi",
-                        "PRESCRIPTION MÉDICALE PÉDIATRIQUE\n\n" +
-                                "• Paracétamol pédiatrique (15 mg/kg) : 1 dose toutes les 6 heures en cas de fièvre.\n" +
-                                "• Sérum physiologique : lavage nasal 3 fois par jour pendant 5 jours.\n" +
-                                "• Vitamine D3 : 2 gouttes chaque matin.\n\n" +
-                                "Recommandations : Bonne hydratation et surveillance de la température. Rappel vaccin ROR à planifier.",
-                        null
-                ),
-                new DocumentItem(
-                        "Analyse_sanguine_Jean.pdf", "Jean Koné", "Résultat d'analyse", "12/05/2024", "Laboratoire PISAM",
-                        "COMPTE RENDU D'ANALYSES BIOLOGIQUES\n\n" +
-                                "• Hémoglobine : 14,8 g/dL  (Valeurs de réf. : 13,0 – 17,0 g/dL) — Normal\n" +
-                                "• Leucocytes : 6 400 /mm³  (Valeurs de réf. : 4 000 – 10 000 /mm³) — Normal\n" +
-                                "• Glycémie à jeun : 0,92 g/L  (Valeurs de réf. : 0,70 – 1,10 g/L) — Normal\n" +
-                                "• Cholestérol total : 1,85 g/L  (Valeur souhaitable : < 2,00 g/L) — Normal\n\n" +
-                                "Conclusion biologique : Bilan hématologique et métabolique conforme aux normes.",
-                        null
-                ),
-                new DocumentItem(
-                        "Compte_rendu_Mariam.pdf", "Mariam Koné", "Compte rendu", "10/04/2024", "Dr. A. N'Guessan",
-                        "COMPTE RENDU DE CONSULTATION SPÉCIALISÉE\n\n" +
-                                "• Motif : Bilan de contrôle annuel et suivi préventif.\n" +
-                                "• Examen clinique : Constantes hémodynamiques stables (TA : 118/76 mmHg), auscultation cardio-pulmonaire sans anomalie.\n" +
-                                "• Conduite à tenir : Maintien d'une activité physique régulière et contrôle de routine dans 6 mois.",
-                        null
-                ),
-                new DocumentItem(
-                        "Certificat_Kevin.pdf", "Kévin Koné", "Certificat médical", "05/03/2024", "Dr. Brou Koffi",
-                        "CERTIFICAT MÉDICAL DE BONNE SANTÉ\n\n" +
-                                "Je soussigné, Dr. Brou Koffi, Docteur en Médecine à la Clinique Danga (Abidjan), certifie avoir examiné ce jour l'enfant Kévin Koné (né le 18/01/2023).\n\n" +
-                                "L'examen clinique complet ne révèle aucune contre-indication médicale à la vie en collectivité ni aux activités d'éveil.\n\n" +
-                                "Certificat établi à la demande des parents pour servir et valoir ce que de droit.",
-                        null
-                )
-        );
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                tousLesDocuments.setAll(patientDAO.listerDocumentsFamille(SessionManager.getIdFamille()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            tousLesDocuments.clear();
+        }
     }
 
     private void appliquerFiltres() {
@@ -464,8 +451,10 @@ public class PatientDocumentsController {
         HBox fichierBox = new HBox(8.0, nomFichierField, btnParcourir);
 
         ComboBox<String> membreSelect = new ComboBox<>();
-        membreSelect.getItems().addAll("Jean Koné", "Mariam Koné", "Aya Koné", "Kévin Koné");
-        membreSelect.setValue("Jean Koné");
+        membreSelect.getItems().addAll(membresIds.keySet());
+        if (!membreSelect.getItems().isEmpty()) {
+            membreSelect.setValue(membreSelect.getItems().get(0));
+        }
 
         ComboBox<String> typeSelect = new ComboBox<>();
         typeSelect.getItems().addAll("Ordonnance", "Résultat d'analyse", "Compte rendu", "Certificat médical");
@@ -485,20 +474,37 @@ public class PatientDocumentsController {
             if (btn == btnEnregistrer && !nomFichierField.getText().trim().isEmpty()) {
                 String nom = nomFichierField.getText().trim();
                 if (!nom.contains(".")) nom += ".pdf";
-                String auteur = auteurField.getText().trim().isEmpty() ? "Dr. Brou Koffi" : auteurField.getText().trim();
+                String auteur = auteurField.getText().trim().isEmpty() ? "Centre médical KENEYA" : auteurField.getText().trim();
                 String dateAujourdhui = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                 String apercu = "DOCUMENT MÉDICAL NUMÉRISÉ (" + typeSelect.getValue().toUpperCase() + ")\n\n"
                         + "Document archivé dans l'espace santé de " + membreSelect.getValue() + ".\n"
                         + "Praticien / Établissement émetteur : " + auteur + ".\n"
                         + "Fichier d'origine : " + nom + ".";
-                return new DocumentItem(nom, membreSelect.getValue(), typeSelect.getValue(), dateAujourdhui, auteur, apercu, fichierChoisiRef.get());
+                File f = fichierChoisiRef.get();
+                Integer idMembre = membreSelect.getValue() != null ? membresIds.get(membreSelect.getValue()) : null;
+                if (idMembre != null && SessionManager.getIdFamille() > 0) {
+                    try {
+                        patientDAO.ajouterDocumentMedical(
+                                SessionManager.getIdFamille(),
+                                idMembre,
+                                nom,
+                                typeSelect.getValue(),
+                                auteur,
+                                apercu,
+                                f != null ? f.getAbsolutePath() : null
+                        );
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                }
+                return new DocumentItem(nom, membreSelect.getValue(), typeSelect.getValue(), dateAujourdhui, auteur, apercu, f);
             }
             return null;
         });
 
         Optional<DocumentItem> resultat = dialog.showAndWait();
         resultat.ifPresent(nouveau -> {
-            tousLesDocuments.add(0, nouveau);
+            chargerDonneesInitiales();
             appliquerFiltres();
         });
     }

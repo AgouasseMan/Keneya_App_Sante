@@ -1,6 +1,9 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.dao.MedecinDAO.PatientChoix;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -14,6 +17,9 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -37,6 +43,7 @@ public class MedecinPlanningController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final MedecinDAO medecinDAO = new MedecinDAO();
     private final ObservableList<RdvPlanningItem> tousLesRdv = FXCollections.observableArrayList();
     private String filtreStatut = "TOUS";
 
@@ -82,16 +89,36 @@ public class MedecinPlanningController {
 
                 btnTerminer.setOnAction(e -> {
                     RdvPlanningItem r = getTableView().getItems().get(getIndex());
-                    r.setStatut("Terminé");
-                    feedbackLabel.setText("✓ Rendez-vous de " + r.getPatient() + " marqué comme terminé");
-                    appliquerFiltres();
+                    try {
+                        if (r.getIdRdv() > 0) {
+                            medecinDAO.cloturerRendezVous(r.getIdRdv(), "Consultation clôturée", r.getMotif(), 15000.0);
+                        }
+                        chargerPlanning();
+                        feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("✓ Rendez-vous de " + r.getPatient() + " clôturé (facture générée)");
+                        appliquerFiltres();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("Erreur clôture : " + ex.getMessage());
+                    }
                 });
 
                 btnAnnuler.setOnAction(e -> {
                     RdvPlanningItem r = getTableView().getItems().get(getIndex());
-                    r.setStatut("Annulé");
-                    feedbackLabel.setText("✓ Rendez-vous de " + r.getPatient() + " annulé");
-                    appliquerFiltres();
+                    try {
+                        if (r.getIdRdv() > 0) {
+                            medecinDAO.annulerRendezVous(r.getIdRdv());
+                        }
+                        chargerPlanning();
+                        feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("✓ Rendez-vous de " + r.getPatient() + " annulé");
+                        appliquerFiltres();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("Erreur annulation : " + ex.getMessage());
+                    }
                 });
             }
 
@@ -114,15 +141,27 @@ public class MedecinPlanningController {
             }
         });
 
-        tousLesRdv.addAll(
-                new RdvPlanningItem("15/12/2026 · 11h00", "Aya Koné", "Consultation", "Contrôle pédiatrique", "Confirmé"),
-                new RdvPlanningItem("15/12/2026 · 14h30", "Léa Yapi", "Vaccination", "Rappel DTCoq-Polio", "Confirmé"),
-                new RdvPlanningItem("15/12/2026 · 09h00", "Kévin Bamba", "Suivi", "Contrôle respiratoire", "Terminé"),
-                new RdvPlanningItem("14/12/2026 · 16h00", "Jean Koné", "Consultation", "Bilan général", "Terminé")
-        );
+        chargerPlanning();
 
-        searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        if (searchField != null) {
+            searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        }
         appliquerFiltres();
+    }
+
+    private void chargerPlanning() {
+        try {
+            if (SessionManager.getIdMedecin() > 0) {
+                tousLesRdv.setAll(medecinDAO.listerPlanning(SessionManager.getIdMedecin()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            tousLesRdv.clear();
+            if (feedbackLabel != null) {
+                feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedbackLabel.setText("Erreur chargement planning : " + e.getMessage());
+            }
+        }
     }
 
     @FXML private void filtrerTous() { filtreStatut = "TOUS"; activerOnglet(tabTous); appliquerFiltres(); }
@@ -137,11 +176,26 @@ public class MedecinPlanningController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = (searchField != null) ? normaliser(searchField.getText()) : "";
         List<RdvPlanningItem> filtres = tousLesRdv.stream()
-                .filter(r -> "TOUS".equals(filtreStatut) || r.getStatut().equalsIgnoreCase(filtreStatut))
-                .filter(r -> q.isEmpty() || r.getPatient().toLowerCase().contains(q) || r.getMotif().toLowerCase().contains(q))
+                .filter(r -> "TOUS".equals(filtreStatut) || normaliser(r.getStatut()).equals(normaliser(filtreStatut)))
+                .filter(r -> q.isEmpty()
+                        || normaliser(r.getPatient()).contains(q)
+                        || normaliser(r.getMotif()).contains(q)
+                        || normaliser(r.getType()).contains(q)
+                        || normaliser(r.getDateHeure()).contains(q)
+                        || normaliser(r.getStatut()).contains(q))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(rdvTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -162,8 +216,15 @@ public class MedecinPlanningController {
         Label titre = new Label("Nouveau créneau de rendez-vous");
         titre.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
-        ComboBox<String> cbPatient = new ComboBox<>(FXCollections.observableArrayList("Aya Koné", "Kévin Bamba", "Léa Yapi", "Jean Koné", "Mariam Koné"));
-        cbPatient.setValue("Aya Koné");
+        ComboBox<PatientChoix> cbPatient = new ComboBox<>();
+        try {
+            cbPatient.setItems(FXCollections.observableArrayList(medecinDAO.listerTousLesMembresPourCombo()));
+            if (!cbPatient.getItems().isEmpty()) {
+                cbPatient.setValue(cbPatient.getItems().get(0));
+            }
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
         cbPatient.setMaxWidth(Double.MAX_VALUE);
         cbPatient.setPrefHeight(36.0);
 
@@ -172,7 +233,7 @@ public class MedecinPlanningController {
         cbType.setMaxWidth(Double.MAX_VALUE);
         cbType.setPrefHeight(36.0);
 
-        DatePicker dpDate = new DatePicker();
+        DatePicker dpDate = new DatePicker(LocalDate.now());
         dpDate.setMaxWidth(Double.MAX_VALUE);
         dpDate.setPrefHeight(36.0);
 
@@ -196,19 +257,24 @@ public class MedecinPlanningController {
         Button btnSave = new Button("Ajouter au planning");
         btnSave.getStyleClass().add("bouton-primaire");
         btnSave.setOnAction(e -> {
-            String dStr = (dpDate.getValue() != null)
-                    ? dpDate.getValue().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                    : "18/12/2026";
-            tousLesRdv.add(0, new RdvPlanningItem(
-                    dStr + " · " + cbHeure.getValue(),
-                    cbPatient.getValue(),
-                    cbType.getValue(),
-                    tfMotif.getText().trim().isEmpty() ? "Consultation programmée" : tfMotif.getText().trim(),
-                    "Confirmé"
-            ));
-            feedbackLabel.setText("✓ Rendez-vous planifié pour " + cbPatient.getValue());
-            appliquerFiltres();
-            modal.close();
+            PatientChoix patientChoisi = cbPatient.getValue();
+            if (patientChoisi == null) return;
+            LocalDate dateChoisie = dpDate.getValue() != null ? dpDate.getValue() : LocalDate.now();
+            String[] hm = cbHeure.getValue().split("h");
+            LocalTime heure = LocalTime.of(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]));
+            String motif = tfMotif.getText().trim().isEmpty() ? cbType.getValue() + " programmée" : tfMotif.getText().trim();
+            try {
+                medecinDAO.planifierRendezVous(SessionManager.getIdMedecin(), patientChoisi.idMembre(), dateChoisie, heure, motif);
+                chargerPlanning();
+                feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedbackLabel.setText("✓ Rendez-vous planifié pour " + patientChoisi.nomComplet());
+                appliquerFiltres();
+                modal.close();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedbackLabel.setText("Erreur planification : " + ex.getMessage());
+            }
         });
 
         actions.getChildren().addAll(btnAnnuler, btnSave);
@@ -232,9 +298,15 @@ public class MedecinPlanningController {
     }
 
     public static class RdvPlanningItem {
+        private final int idRdv;
         private final SimpleStringProperty dateHeure, patient, type, motif, statut;
 
         public RdvPlanningItem(String dateHeure, String patient, String type, String motif, String statut) {
+            this(0, dateHeure, patient, type, motif, statut);
+        }
+
+        public RdvPlanningItem(int idRdv, String dateHeure, String patient, String type, String motif, String statut) {
+            this.idRdv = idRdv;
             this.dateHeure = new SimpleStringProperty(dateHeure);
             this.patient = new SimpleStringProperty(patient);
             this.type = new SimpleStringProperty(type);
@@ -242,7 +314,11 @@ public class MedecinPlanningController {
             this.statut = new SimpleStringProperty(statut);
         }
 
+        public int getIdRdv() { return idRdv; }
+
+        public String getDateHeure() { return dateHeure.get(); }
         public String getPatient() { return patient.get(); }
+        public String getType() { return type.get(); }
         public String getMotif() { return motif.get(); }
         public String getStatut() { return statut.get(); }
         public void setStatut(String s) { this.statut.set(s); }

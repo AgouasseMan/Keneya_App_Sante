@@ -1,5 +1,9 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.dao.MedecinDAO.ConsultationChoix;
+import com.bigfive.keneya.dao.MedecinDAO.PatientChoix;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -12,7 +16,9 @@ import javafx.scene.layout.VBox;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class MedecinOrdonnancesController {
 
@@ -29,34 +35,64 @@ public class MedecinOrdonnancesController {
     @FXML private VBox apercuMedicamentsBox;
     @FXML private Label apercuRecoLabel;
 
+    private final MedecinDAO medecinDAO = new MedecinDAO();
     private final List<LigneMedoc> lignes = new ArrayList<>();
+    private final Map<String, Integer> membresIds = new LinkedHashMap<>();
+    private final Map<String, Integer> consultationsIds = new LinkedHashMap<>();
 
     @FXML
     public void initialize() {
-        patientCombo.setItems(FXCollections.observableArrayList(
-                "Aya Koné", "Kévin Bamba", "Léa Yapi", "Jean Koné", "Mariam Koné"
-        ));
-        patientCombo.setValue("Aya Koné");
+        try {
+            for (PatientChoix p : medecinDAO.listerTousLesMembresPourCombo()) {
+                membresIds.put(p.nomComplet(), p.idMembre());
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
-        consultationCombo.setItems(FXCollections.observableArrayList(
-                "15/12/2026 · Fièvre et toux",
-                "15/12/2026 · Consultation de suivi",
-                "15/12/2026 · Rappel vaccinal"
-        ));
-        consultationCombo.setValue("15/12/2026 · Fièvre et toux");
+        patientCombo.setItems(FXCollections.observableArrayList(membresIds.keySet()));
+        if (!patientCombo.getItems().isEmpty()) {
+            patientCombo.setValue(patientCombo.getItems().get(0));
+        }
+        chargerConsultationsPatient();
 
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         apercuDateLabel.setText("Émis le : " + dateStr);
 
-        recommandationsArea.setText("Bonne hydratation et surveillance de la température. Rappel vaccin ROR à planifier.");
+        recommandationsArea.setText("Bonne hydratation et surveillance de la température.");
 
-        patientCombo.setOnAction(e -> { feedbackLabel.setText(""); actualiserApercu(); });
+        patientCombo.setOnAction(e -> {
+            feedbackLabel.setText("");
+            chargerConsultationsPatient();
+            actualiserApercu();
+        });
         consultationCombo.setOnAction(e -> { feedbackLabel.setText(""); actualiserApercu(); });
         recommandationsArea.textProperty().addListener((obs, o, n) -> { feedbackLabel.setText(""); actualiserApercu(); });
 
-        ajouterLigne("Paracétamol pédiatrique", "15 mg/kg", "1 dose toutes les 6h", "5 jours");
-        ajouterLigne("Sérum physiologique", "Dosette", "Lavage nasal 3x / jour", "5 jours");
+        ajouterLigne("Paracétamol", "500 mg", "1 comprimé matin et soir", "5 jours");
         actualiserApercu();
+    }
+
+    private void chargerConsultationsPatient() {
+        consultationsIds.clear();
+        String patientNom = patientCombo.getValue();
+        Integer idMembre = patientNom != null ? membresIds.get(patientNom) : null;
+        if (idMembre != null && SessionManager.getIdMedecin() > 0) {
+            try {
+                for (ConsultationChoix c : medecinDAO.listerConsultationsPourOrdonnance(SessionManager.getIdMedecin(), idMembre)) {
+                    consultationsIds.put(c.libelle(), c.idRdv());
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        if (consultationsIds.isEmpty()) {
+            consultationCombo.setItems(FXCollections.observableArrayList("Consultation du jour"));
+            consultationCombo.setValue("Consultation du jour");
+        } else {
+            consultationCombo.setItems(FXCollections.observableArrayList(consultationsIds.keySet()));
+            consultationCombo.setValue(consultationCombo.getItems().get(0));
+        }
     }
 
     @FXML
@@ -149,14 +185,50 @@ public class MedecinOrdonnancesController {
         apercuRecoLabel.setText(reco.isEmpty() ? "" : "Recommandations : " + reco);
     }
 
+    private String construireTexteOrdonnance() {
+        StringBuilder sb = new StringBuilder();
+        for (LigneMedoc lm : lignes) {
+            String med = lm.nom.getText().trim();
+            if (!med.isEmpty()) {
+                if (sb.length() > 0) sb.append(" ; ");
+                sb.append(med);
+                if (!lm.dosage.getText().trim().isEmpty()) sb.append(" (").append(lm.dosage.getText().trim()).append(")");
+                if (!lm.poso.getText().trim().isEmpty()) sb.append(" : ").append(lm.poso.getText().trim());
+                if (!lm.duree.getText().trim().isEmpty()) sb.append(" pendant ").append(lm.duree.getText().trim());
+            }
+        }
+        String reco = recommandationsArea.getText() == null ? "" : recommandationsArea.getText().trim();
+        if (!reco.isEmpty()) {
+            sb.append(" | Recommandations : ").append(reco);
+        }
+        return sb.toString();
+    }
+
     @FXML
     private void handleEnregistrerBrouillon() {
-        feedbackLabel.setText("✓ Brouillon enregistré pour " + patientCombo.getValue());
+        persisterOrdonnance("✓ Brouillon enregistré pour " + patientCombo.getValue());
     }
 
     @FXML
     private void handleGenererOrdonnance() {
-        feedbackLabel.setText("✓ Ordonnance signée et envoyée dans le dossier de " + patientCombo.getValue());
+        persisterOrdonnance("✓ Ordonnance signée et enregistrée pour " + patientCombo.getValue());
+    }
+
+    private void persisterOrdonnance(String messageSucces) {
+        String lib = consultationCombo.getValue();
+        Integer idRdv = lib != null ? consultationsIds.get(lib) : null;
+        String texte = construireTexteOrdonnance();
+        try {
+            if (idRdv != null && !texte.isBlank()) {
+                medecinDAO.sauvegarderOrdonnance(idRdv, texte);
+            }
+            feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+            feedbackLabel.setText(messageSucces);
+        } catch (Exception e) {
+            e.printStackTrace();
+            feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+            feedbackLabel.setText("Erreur enregistrement ordonnance : " + e.getMessage());
+        }
     }
 
     @FXML

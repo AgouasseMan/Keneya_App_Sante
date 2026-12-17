@@ -1,5 +1,6 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.AdminDAO;
 import com.bigfive.keneya.util.PaginationHelper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -35,6 +36,7 @@ public class AdminUtilisateursController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final AdminDAO adminDAO = new AdminDAO();
     private final ObservableList<UtilisateurItem> tousLesUtilisateurs = FXCollections.observableArrayList();
 
     @FXML
@@ -95,9 +97,19 @@ public class AdminUtilisateursController {
                 btnToggle.setOnAction(e -> {
                     UtilisateurItem u = getTableView().getItems().get(getIndex());
                     boolean actif = "Actif".equalsIgnoreCase(u.getStatut());
-                    u.setStatut(actif ? "Suspendu" : "Actif");
-                    feedbackLabel.setText("✓ Statut mis à jour pour " + u.getNom());
-                    appliquerFiltres();
+                    try {
+                        if (u.getIdUser() > 0) {
+                            adminDAO.changerStatutUtilisateur(u.getIdUser(), !actif);
+                        }
+                        chargerUtilisateurs();
+                        feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("✓ Statut mis à jour pour " + u.getNom());
+                        appliquerFiltres();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("Erreur mise à jour statut : " + ex.getMessage());
+                    }
                 });
                 btnSupprimer.setOnAction(e -> confirmerSuppression(getTableView().getItems().get(getIndex())));
             }
@@ -122,17 +134,24 @@ public class AdminUtilisateursController {
             }
         });
 
-        tousLesUtilisateurs.addAll(
-                new UtilisateurItem("Jean Koné", "Famille", "jean.kone@email.ci", "+225 07 08 09 10 11", "24/06/2024", "Actif"),
-                new UtilisateurItem("Dr. Yao Kouassi", "Médecin", "yao.kouassi@keneya.ci", "+225 07 07 07 07 07", "24/06/2024", "Actif"),
-                new UtilisateurItem("Aminata Diarra", "Administrateur", "aminata@keneya.ci", "+225 01 02 03 04 05", "23/06/2024", "Actif")
-        );
+        chargerUtilisateurs();
 
         searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
         roleFilterCombo.setOnAction(e -> appliquerFiltres());
         statutFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
+    }
+
+    private void chargerUtilisateurs() {
+        try {
+            tousLesUtilisateurs.setAll(adminDAO.listerUtilisateurs());
+        } catch (Exception e) {
+            e.printStackTrace();
+            tousLesUtilisateurs.clear();
+            feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+            feedbackLabel.setText("Erreur chargement utilisateurs : " + e.getMessage());
+        }
     }
 
     @FXML
@@ -255,20 +274,24 @@ public class AdminUtilisateursController {
                 err.setText("Veuillez renseigner le nom et l'adresse e-mail.");
                 return;
             }
-            if (existant == null) {
-                String auj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                tousLesUtilisateurs.add(0, new UtilisateurItem(n, cbRole.getValue(), m, tfTel.getText().trim(), auj, cbStatut.getValue()));
-                feedbackLabel.setText("✓ Utilisateur « " + n + " » créé avec succès");
-            } else {
-                existant.setNom(n);
-                existant.setRole(cbRole.getValue());
-                existant.setEmail(m);
-                existant.setTelephone(tfTel.getText().trim());
-                existant.setStatut(cbStatut.getValue());
-                feedbackLabel.setText("✓ Compte de « " + n + " » mis à jour");
+            try {
+                if (existant == null) {
+                    adminDAO.creerUtilisateur(n, cbRole.getValue(), m, tfTel.getText().trim(), cbStatut.getValue());
+                    feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    feedbackLabel.setText("✓ Utilisateur « " + n + " » créé avec succès (mot de passe par défaut : Passer123!)");
+                } else {
+                    if (existant.getIdUser() > 0) {
+                        adminDAO.modifierUtilisateur(existant.getIdUser(), n, cbRole.getValue(), m, tfTel.getText().trim(), cbStatut.getValue());
+                    }
+                    feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    feedbackLabel.setText("✓ Compte de « " + n + " » mis à jour");
+                }
+                chargerUtilisateurs();
+                appliquerFiltres();
+                modal.close();
+            } catch (Exception ex) {
+                err.setText("Erreur SQL : " + ex.getMessage());
             }
-            appliquerFiltres();
-            modal.close();
         });
 
         actions.getChildren().addAll(btnAnnuler, btnSave);
@@ -315,10 +338,21 @@ public class AdminUtilisateursController {
         Button btnSuppr = new Button("Supprimer définitivement");
         btnSuppr.setStyle("-fx-background-color: #DC2626; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 6px; -fx-padding: 8px 14px; -fx-cursor: hand;");
         btnSuppr.setOnAction(e -> {
-            tousLesUtilisateurs.remove(u);
-            feedbackLabel.setText("✓ Compte de « " + u.getNom() + " » supprimé");
-            appliquerFiltres();
-            modal.close();
+            try {
+                if (u.getIdUser() > 0) {
+                    adminDAO.supprimerUtilisateur(u.getIdUser());
+                }
+                chargerUtilisateurs();
+                feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedbackLabel.setText("✓ Compte de « " + u.getNom() + " » supprimé");
+                appliquerFiltres();
+                modal.close();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedbackLabel.setText("Erreur suppression : " + ex.getMessage());
+                modal.close();
+            }
         });
 
         actions.getChildren().addAll(btnAnnuler, btnSuppr);
@@ -346,9 +380,15 @@ public class AdminUtilisateursController {
     }
 
     public static class UtilisateurItem {
+        private final int idUser;
         private final SimpleStringProperty nom, role, email, telephone, activite, statut;
 
         public UtilisateurItem(String nom, String role, String email, String telephone, String activite, String statut) {
+            this(0, nom, role, email, telephone, activite, statut);
+        }
+
+        public UtilisateurItem(int idUser, String nom, String role, String email, String telephone, String activite, String statut) {
+            this.idUser = idUser;
             this.nom = new SimpleStringProperty(nom);
             this.role = new SimpleStringProperty(role);
             this.email = new SimpleStringProperty(email);
@@ -356,6 +396,8 @@ public class AdminUtilisateursController {
             this.activite = new SimpleStringProperty(activite);
             this.statut = new SimpleStringProperty(statut);
         }
+
+        public int getIdUser() { return idUser; }
 
         public String getNom() { return nom.get(); }
         public void setNom(String v) { nom.set(v); }

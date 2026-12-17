@@ -189,7 +189,7 @@ BEGIN
     UPDATE factures
     SET statut_paiement = 'PAYEE',
         mode_paiement = p_mode_paiement,
-        date_paiement = CURRENT_DATE
+        date_paiement = CURRENT_TIMESTAMP
     WHERE id_facture = p_id_facture;
 END;
 $$;

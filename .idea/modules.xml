@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/Keneya.iml" filepath="$PROJECT_DIR$/Keneya.iml" />
+      <module fileurl="file://$PROJECT_DIR$/keneya.iml" filepath="$PROJECT_DIR$/keneya.iml" />
     </modules>
   </component>
 </project>

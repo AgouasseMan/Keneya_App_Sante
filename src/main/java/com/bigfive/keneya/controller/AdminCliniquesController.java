@@ -1,5 +1,6 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.AdminDAO;
 import com.bigfive.keneya.util.PaginationHelper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -14,8 +15,13 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
+import java.util.List;
+import java.util.stream.Collectors;
+
 public class AdminCliniquesController {
 
+    @FXML private TextField searchCliniqueField;
     @FXML private TableView<CliniqueItem> cliniquesTable;
     @FXML private TableColumn<CliniqueItem, String> colClinique;
     @FXML private TableColumn<CliniqueItem, String> colVille;
@@ -27,6 +33,7 @@ public class AdminCliniquesController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final AdminDAO adminDAO = new AdminDAO();
     private final ObservableList<CliniqueItem> cliniques = FXCollections.observableArrayList();
 
     @FXML
@@ -68,12 +75,21 @@ public class AdminCliniquesController {
             }
         });
 
-        cliniques.addAll(
-                new CliniqueItem("Polyclinique PISAM", "Abidjan", "Cocody", "Boulevard Latrille", "+225 27 22 48 31 31", "Actif"),
-                new CliniqueItem("Clinique Médicale Danga", "Abidjan", "Cocody", "Rue des Jardins", "+225 27 22 44 10 10", "Actif")
-        );
+        chargerCliniques();
+
+        if (searchCliniqueField != null) {
+            searchCliniqueField.textProperty().addListener((obs, oldVal, newVal) -> rafraichirTable());
+        }
 
         rafraichirTable();
+    }
+
+    private void chargerCliniques() {
+        try {
+            cliniques.setAll(adminDAO.listerCliniques());
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     @FXML
@@ -120,19 +136,17 @@ public class AdminCliniquesController {
         btnSave.setOnAction(e -> {
             String n = tfNom.getText().trim();
             if (!n.isEmpty()) {
-                if (existant == null) {
-                    cliniques.add(new CliniqueItem(n, tfVille.getText().trim(), tfCommune.getText().trim(),
-                            tfAdresse.getText().trim(), tfTel.getText().trim(), cbStatut.getValue()));
-                } else {
-                    existant.setClinique(n);
-                    existant.setVille(tfVille.getText().trim());
-                    existant.setCommune(tfCommune.getText().trim());
-                    existant.setAdresse(tfAdresse.getText().trim());
-                    existant.setTelephone(tfTel.getText().trim());
-                    existant.setStatut(cbStatut.getValue());
+                try {
+                    int id = existant == null ? 0 : existant.getIdClinique();
+                    adminDAO.enregistrerClinique(id, n, tfVille.getText().trim(), tfCommune.getText().trim(),
+                            tfAdresse.getText().trim(), tfTel.getText().trim(), cbStatut.getValue());
+                    chargerCliniques();
+                    rafraichirTable();
+                    modal.close();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    new Alert(Alert.AlertType.ERROR, "Erreur clinique : " + ex.getMessage(), ButtonType.OK).showAndWait();
                 }
-                rafraichirTable();
-                modal.close();
             }
         });
 
@@ -165,14 +179,41 @@ public class AdminCliniquesController {
         return tf;
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void rafraichirTable() {
-        PaginationHelper.paginer(cliniquesTable, cliniques, paginationInfoLabel, paginationButtonsBox, 8, 1);
+        String q = (searchCliniqueField != null) ? normaliser(searchCliniqueField.getText()) : "";
+        List<CliniqueItem> filtres = cliniques.stream()
+                .filter(c -> q.isEmpty()
+                        || normaliser(c.getClinique()).contains(q)
+                        || normaliser(c.getVille()).contains(q)
+                        || normaliser(c.getCommune()).contains(q)
+                        || normaliser(c.getAdresse()).contains(q)
+                        || normaliser(c.getTelephone()).contains(q)
+                        || normaliser(c.getStatut()).contains(q))
+                .collect(Collectors.toList());
+
+        PaginationHelper.paginer(cliniquesTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
     }
 
     public static class CliniqueItem {
+        private final int idClinique;
         private final SimpleStringProperty clinique, ville, commune, adresse, telephone, statut;
 
         public CliniqueItem(String clinique, String ville, String commune, String adresse, String telephone, String statut) {
+            this(0, clinique, ville, commune, adresse, telephone, statut);
+        }
+
+        public CliniqueItem(int idClinique, String clinique, String ville, String commune, String adresse, String telephone, String statut) {
+            this.idClinique = idClinique;
             this.clinique = new SimpleStringProperty(clinique);
             this.ville = new SimpleStringProperty(ville);
             this.commune = new SimpleStringProperty(commune);
@@ -180,6 +221,8 @@ public class AdminCliniquesController {
             this.telephone = new SimpleStringProperty(telephone);
             this.statut = new SimpleStringProperty(statut);
         }
+
+        public int getIdClinique() { return idClinique; }
 
         public String getClinique() { return clinique.get(); }
         public void setClinique(String v) { clinique.set(v); }

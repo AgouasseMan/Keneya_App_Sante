@@ -65,6 +65,10 @@
                 <Label styleClass="sous-titre" text="Demandes de validation" />
                 <Region HBox.hgrow="ALWAYS" />
 
+                <TextField fx:id="searchValidationField" prefHeight="36.0" prefWidth="230.0"
+                           promptText="Rechercher (nom, ordre, spécialité, clinique)..."
+                           styleClass="champ-texte" />
+
                 <HBox spacing="4.0" styleClass="barre-roles">
                     <Button fx:id="tabToutes" onAction="#filtrerToutes" styleClass="onglet-role-actif" text="Toutes" />
                     <Button fx:id="tabAttente" onAction="#filtrerAttente" styleClass="onglet-role" text="En attente" />

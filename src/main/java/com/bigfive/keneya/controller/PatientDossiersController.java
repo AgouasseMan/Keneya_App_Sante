@@ -1,6 +1,9 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -14,9 +17,9 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public class PatientDossiersController {
@@ -35,11 +38,24 @@ public class PatientDossiersController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final PatientDAO patientDAO = new PatientDAO();
     private final ObservableList<DocumentMedicalItem> tousLesDocuments = FXCollections.observableArrayList();
+    private final Map<String, Integer> membresIds = new LinkedHashMap<>();
 
     @FXML
     public void initialize() {
-        membreFilterCombo.setItems(FXCollections.observableArrayList("Tous les membres", "Jean Koné", "Mariam Koné", "Aya Koné", "Kévin Bamba"));
+        ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                    membresIds.put(m.nomComplet(), m.idMembre());
+                    nomsMembres.add(m.nomComplet());
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        membreFilterCombo.setItems(nomsMembres);
         membreFilterCombo.setValue("Tous les membres");
 
         typeFilterCombo.setItems(FXCollections.observableArrayList("Toutes catégories", "Ordonnance", "Bilan sanguin", "Compte-rendu"));
@@ -77,17 +93,24 @@ public class PatientDossiersController {
             }
         });
 
-        tousLesDocuments.addAll(
-                new DocumentMedicalItem("15/12/2026", "Aya Koné", "Ordonnance pédiatrique — Traitement fièvre", "Ordonnance", "Dr. Yao Kouassi", "Paracétamol pédiatrique 250 mg — 3 fois/jour pendant 5 jours."),
-                new DocumentMedicalItem("10/12/2026", "Jean Koné", "Bilan lipidique et glycémie à jeun", "Bilan sanguin", "Dr. Aïcha Traoré", "Résultats conformes aux valeurs de référence."),
-                new DocumentMedicalItem("02/12/2026", "Kévin Bamba", "Compte-rendu de visite annuelle", "Compte-rendu", "Dr. Yao Kouassi", "Croissance et développement staturo-pondéral satisfaisants.")
-        );
+        chargerDossiers();
 
         searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
         membreFilterCombo.setOnAction(e -> appliquerFiltres());
         typeFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
+    }
+
+    private void chargerDossiers() {
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                tousLesDocuments.setAll(patientDAO.listerDossiersFamille(SessionManager.getIdFamille()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            tousLesDocuments.clear();
+        }
     }
 
     private void appliquerFiltres() {
@@ -119,8 +142,10 @@ public class PatientDossiersController {
         Label titre = new Label("Importer un document médical");
         titre.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
-        ComboBox<String> cbMembre = new ComboBox<>(FXCollections.observableArrayList("Jean Koné", "Mariam Koné", "Aya Koné", "Kévin Bamba"));
-        cbMembre.setValue("Jean Koné");
+        ComboBox<String> cbMembre = new ComboBox<>(FXCollections.observableArrayList(membresIds.keySet()));
+        if (!cbMembre.getItems().isEmpty()) {
+            cbMembre.setValue(cbMembre.getItems().get(0));
+        }
         cbMembre.setMaxWidth(Double.MAX_VALUE);
         cbMembre.setPrefHeight(36.0);
 
@@ -149,11 +174,17 @@ public class PatientDossiersController {
         btnSave.getStyleClass().add("bouton-primaire");
         btnSave.setOnAction(e -> {
             String t = tfTitre.getText().trim();
-            if (!t.isEmpty()) {
-                String auj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                tousLesDocuments.add(0, new DocumentMedicalItem(auj, cbMembre.getValue(), t, cbType.getValue(), tfMedecin.getText().trim(), "Document ajouté au dossier familial."));
-                appliquerFiltres();
-                modal.close();
+            Integer idMembre = cbMembre.getValue() != null ? membresIds.get(cbMembre.getValue()) : null;
+            if (!t.isEmpty() && idMembre != null && SessionManager.getIdFamille() > 0) {
+                try {
+                    patientDAO.ajouterCompteRenduDossier(SessionManager.getIdFamille(), idMembre, t, cbType.getValue(), tfMedecin.getText().trim());
+                    chargerDossiers();
+                    appliquerFiltres();
+                    modal.close();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    new Alert(Alert.AlertType.ERROR, "Erreur enregistrement document : " + ex.getMessage(), ButtonType.OK).showAndWait();
+                }
             }
         });
 

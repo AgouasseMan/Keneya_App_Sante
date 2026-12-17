@@ -1,5 +1,6 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.util.SessionManager;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Bounds;
@@ -95,6 +96,10 @@ public class MainLayoutController {
             topAvatarLabel.setText("JK");
             construireMenuPatient();
             chargerVue("/fxml/patient_dashboard.fxml", "Tableau de bord", 0);
+        }
+
+        if (SessionManager.estConnecte() && SessionManager.getNomComplet() != null) {
+            mettreAJourNomUtilisateur(SessionManager.getNomComplet());
         }
     }
 
@@ -368,8 +373,11 @@ public class MainLayoutController {
         VBox userInfos = new VBox(2.0);
         Label lblNom = new Label(userNameLabel.getText());
         lblNom.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
-        String subText = "ADMIN".equals(currentRole) ? "Administrateur · KENEYA"
-                : ("MEDECIN".equals(currentRole) ? "Pédiatre · PISAM Cocody" : "Patient · Famille Koné");
+        String subText = SessionManager.getSousTitreProfil();
+        if (subText == null || subText.isBlank()) {
+            subText = "ADMIN".equals(currentRole) ? "Administrateur · KENEYA"
+                    : ("MEDECIN".equals(currentRole) ? "Médecin · KENEYA" : "Patient · KENEYA");
+        }
         Label lblSub = new Label(subText);
         lblSub.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
         userInfos.getChildren().addAll(lblNom, lblSub);
@@ -461,6 +469,7 @@ public class MainLayoutController {
     @FXML
     private void handleDeconnexion() {
         fermerPopupActif();
+        SessionManager.fermerSession();
         try {
             Parent root = FXMLLoader.load(getClass().getResource("/fxml/login.fxml"));
             Stage stage = (Stage) contentArea.getScene().getWindow();

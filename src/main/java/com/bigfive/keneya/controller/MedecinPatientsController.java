@@ -1,6 +1,8 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.MedecinDAO;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -13,6 +15,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -36,6 +39,7 @@ public class MedecinPatientsController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final MedecinDAO medecinDAO = new MedecinDAO();
     private final ObservableList<PatientMedecinItem> tousLesPatients = FXCollections.observableArrayList();
 
     @FXML
@@ -91,9 +95,20 @@ public class MedecinPatientsController {
                 btnDossier.setOnAction(e -> ouvrirDossierPatient(getTableView().getItems().get(getIndex())));
                 btnAlerte.setOnAction(e -> {
                     PatientMedecinItem p = getTableView().getItems().get(getIndex());
-                    p.setStatut("Régulier".equalsIgnoreCase(p.getStatut()) ? "À surveiller" : "Régulier");
-                    feedbackLabel.setText("✓ Niveau de suivi mis à jour pour " + p.getNom());
-                    appliquerFiltres();
+                    boolean versSurveillance = "Régulier".equalsIgnoreCase(p.getStatut());
+                    try {
+                        if (p.getIdMembre() > 0) {
+                            medecinDAO.basculerSuiviPatient(p.getIdMembre(), p.antecedentsBruts, versSurveillance);
+                        }
+                        chargerPatients();
+                        feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("✓ Niveau de suivi mis à jour pour " + p.getNom());
+                        appliquerFiltres();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                        feedbackLabel.setText("Erreur mise à jour suivi : " + ex.getMessage());
+                    }
                 });
             }
 
@@ -110,29 +125,59 @@ public class MedecinPatientsController {
             }
         });
 
-        tousLesPatients.addAll(
-                new PatientMedecinItem("Aya Koné", "6 ans · F", "O+", "+225 07 08 09 10 11", "15/12/2026", "Régulier", "Aucune allergie connue", "Famille Koné"),
-                new PatientMedecinItem("Kévin Bamba", "9 ans · M", "A+", "+225 05 44 33 22 11", "10/12/2026", "À surveiller", "Asthme léger saisonnier", "Famille Bamba"),
-                new PatientMedecinItem("Léa Yapi", "4 ans · F", "B+", "+225 01 22 33 44 55", "02/12/2026", "Régulier", "Carnet vaccinal à jour", "Famille Yapi"),
-                new PatientMedecinItem("Jean Koné", "38 ans · M", "O+", "+225 07 08 09 10 11", "28/11/2026", "Régulier", "Contrôle tensionnel annuel", "Famille Koné")
-        );
+        chargerPatients();
 
-        searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        if (searchField != null) {
+            searchField.textProperty().addListener((obs, o, n) -> appliquerFiltres());
+        }
         groupeSanguinFilterCombo.setOnAction(e -> appliquerFiltres());
         statutFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private void chargerPatients() {
+        try {
+            if (SessionManager.getIdMedecin() > 0) {
+                tousLesPatients.setAll(medecinDAO.listerPatientsSuivis(SessionManager.getIdMedecin()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            tousLesPatients.clear();
+        }
+    }
+
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = (searchField != null) ? normaliser(searchField.getText()) : "";
         String groupe = groupeSanguinFilterCombo.getValue();
         String statut = statutFilterCombo.getValue();
 
         List<PatientMedecinItem> filtres = tousLesPatients.stream()
-                .filter(p -> q.isEmpty() || p.getNom().toLowerCase().contains(q) || p.getTelephone().contains(q))
-                .filter(p -> groupe == null || "Tous les groupes".equals(groupe) || p.getGroupe().equalsIgnoreCase(groupe))
-                .filter(p -> statut == null || "Tous les suivis".equals(statut) || p.getStatut().equalsIgnoreCase(statut))
+                .filter(p -> q.isEmpty()
+                        || normaliser(p.getNom()).contains(q)
+                        || normaliser(p.getTelephone()).contains(q)
+                        || normaliser(p.getAgeSexe()).contains(q)
+                        || normaliser(p.getGroupe()).contains(q)
+                        || normaliser(p.getDerniereVisite()).contains(q)
+                        || normaliser(p.getStatut()).contains(q)
+                        || normaliser(p.notes).contains(q)
+                        || normaliser(p.foyer).contains(q))
+                .filter(p -> groupe == null
+                        || "Tous les groupes".equals(groupe)
+                        || normaliser(p.getGroupe()).equals(normaliser(groupe)))
+                .filter(p -> statut == null
+                        || "Tous les suivis".equals(statut)
+                        || normaliser(p.getStatut()).equals(normaliser(statut)))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(patientsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -175,20 +220,25 @@ public class MedecinPatientsController {
         btnSave.setOnAction(e -> {
             String n = tfNom.getText().trim();
             if (!n.isEmpty()) {
-                String auj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                tousLesPatients.add(0, new PatientMedecinItem(
-                        n,
-                        tfAgeSexe.getText().trim().isEmpty() ? "Non précisé" : tfAgeSexe.getText().trim(),
-                        cbGroupe.getValue(),
-                        tfTel.getText().trim(),
-                        auj,
-                        "Régulier",
-                        tfNotes.getText().trim().isEmpty() ? "Aucun antécédent signalé" : tfNotes.getText().trim(),
-                        "Foyer " + n
-                ));
-                feedbackLabel.setText("✓ Patient « " + n + " » ajouté à la patientèle");
-                appliquerFiltres();
-                modal.close();
+                try {
+                    medecinDAO.ajouterPatientPourMedecin(
+                            SessionManager.getIdMedecin(),
+                            n,
+                            tfAgeSexe.getText().trim(),
+                            cbGroupe.getValue(),
+                            tfTel.getText().trim(),
+                            tfNotes.getText().trim()
+                    );
+                    chargerPatients();
+                    feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    feedbackLabel.setText("✓ Patient « " + n + " » ajouté à la patientèle");
+                    appliquerFiltres();
+                    modal.close();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    feedbackLabel.setText("Erreur ajout patient : " + ex.getMessage());
+                }
             }
         });
 
@@ -264,10 +314,18 @@ public class MedecinPatientsController {
     }
 
     public static class PatientMedecinItem {
+        private final int idMembre;
         private final SimpleStringProperty nom, ageSexe, groupe, telephone, derniereVisite, statut;
-        final String notes, foyer;
+        final String notes, foyer, allergiesBrutes, antecedentsBruts;
 
         public PatientMedecinItem(String nom, String ageSexe, String groupe, String telephone, String derniereVisite, String statut, String notes, String foyer) {
+            this(0, nom, ageSexe, groupe, telephone, derniereVisite, statut, notes, foyer, "", "");
+        }
+
+        public PatientMedecinItem(int idMembre, String nom, String ageSexe, String groupe, String telephone,
+                                  String derniereVisite, String statut, String notes, String foyer,
+                                  String allergiesBrutes, String antecedentsBruts) {
+            this.idMembre = idMembre;
             this.nom = new SimpleStringProperty(nom);
             this.ageSexe = new SimpleStringProperty(ageSexe);
             this.groupe = new SimpleStringProperty(groupe);
@@ -276,7 +334,11 @@ public class MedecinPatientsController {
             this.statut = new SimpleStringProperty(statut);
             this.notes = notes;
             this.foyer = foyer;
+            this.allergiesBrutes = allergiesBrutes;
+            this.antecedentsBruts = antecedentsBruts;
         }
+
+        public int getIdMembre() { return idMembre; }
 
         public String getNom() { return nom.get(); }
         public String getAgeSexe() { return ageSexe.get(); }

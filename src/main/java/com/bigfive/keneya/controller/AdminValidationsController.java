@@ -1,5 +1,6 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.AdminDAO;
 import com.bigfive.keneya.util.PaginationHelper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -13,6 +14,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -22,6 +24,7 @@ public class AdminValidationsController {
     @FXML private Label kpiValidesLabel;
     @FXML private Label kpiRefusesLabel;
 
+    @FXML private TextField searchValidationField;
     @FXML private Button tabToutes;
     @FXML private Button tabAttente;
     @FXML private Button tabValides;
@@ -38,6 +41,7 @@ public class AdminValidationsController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final AdminDAO adminDAO = new AdminDAO();
     private final ObservableList<DemandeMedecinItem> toutesLesDemandes = FXCollections.observableArrayList();
     private String filtreStatut = "TOUTES";
 
@@ -91,14 +95,8 @@ public class AdminValidationsController {
                 btnValider.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 5px; -fx-padding: 4px 9px; -fx-cursor: hand;");
 
                 btnDossier.setOnAction(e -> ouvrirDossierValidation(getTableView().getItems().get(getIndex())));
-                btnRefuser.setOnAction(e -> {
-                    getTableView().getItems().get(getIndex()).setStatut("Refusé");
-                    appliquerFiltre();
-                });
-                btnValider.setOnAction(e -> {
-                    getTableView().getItems().get(getIndex()).setStatut("Validé");
-                    appliquerFiltre();
-                });
+                btnRefuser.setOnAction(e -> traiterDecision(getTableView().getItems().get(getIndex()), false));
+                btnValider.setOnAction(e -> traiterDecision(getTableView().getItems().get(getIndex()), true));
             }
 
             @Override
@@ -121,13 +119,35 @@ public class AdminValidationsController {
             }
         });
 
-        toutesLesDemandes.addAll(
-                new DemandeMedecinItem("Dr. Aïcha Traoré", "CI-MED-18492", "Cardiologie", "Clinique Farah", "21/06/2024", "En attente", "aicha.traore@keneya.ci", "+225 07 11 22 33 44"),
-                new DemandeMedecinItem("Dr. Serge N'Guessan", "CI-MED-20741", "Dermatologie", "Polyclinique Avicennes", "22/06/2024", "En attente", "serge.nguessan@keneya.ci", "+225 05 66 77 88 99"),
-                new DemandeMedecinItem("Dr. Fatou Bamba", "CI-MED-19884", "Gynécologie", "PISAM Cocody", "23/06/2024", "En attente", "fatou.bamba@keneya.ci", "+225 01 44 55 66 77")
-        );
-
+        chargerDemandes();
+        if (searchValidationField != null) {
+            searchValidationField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltre());
+        }
         appliquerFiltre();
+    }
+
+    private void chargerDemandes() {
+        try {
+            toutesLesDemandes.setAll(adminDAO.listerDemandesMedecins());
+        } catch (Exception e) {
+            e.printStackTrace();
+            toutesLesDemandes.clear();
+        }
+    }
+
+    private void traiterDecision(DemandeMedecinItem d, boolean valider) {
+        if (d == null) return;
+        try {
+            if (d.getIdMedecin() > 0) {
+                adminDAO.validerOuRefuserMedecin(d.getIdMedecin(), valider);
+            }
+            chargerDemandes();
+            appliquerFiltre();
+        } catch (Exception e) {
+            e.printStackTrace();
+            Alert alert = new Alert(Alert.AlertType.ERROR, "Erreur lors de la validation : " + e.getMessage(), ButtonType.OK);
+            alert.showAndWait();
+        }
     }
 
     @FXML private void filtrerToutes() { filtreStatut = "TOUTES"; activerOnglet(tabToutes); appliquerFiltre(); }
@@ -142,9 +162,30 @@ public class AdminValidationsController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltre() {
+        String recherche = (searchValidationField != null) ? normaliser(searchValidationField.getText()) : "";
+
         List<DemandeMedecinItem> filtres = toutesLesDemandes.stream()
-                .filter(d -> "TOUTES".equals(filtreStatut) || d.getStatut().equalsIgnoreCase(filtreStatut))
+                .filter(d -> "TOUTES".equals(filtreStatut) || normaliser(d.getStatut()).equals(normaliser(filtreStatut)))
+                .filter(d -> recherche.isEmpty()
+                        || normaliser(d.getNom()).contains(recherche)
+                        || normaliser(d.getOrdre()).contains(recherche)
+                        || normaliser(d.getSpecialite()).contains(recherche)
+                        || normaliser(d.getClinique()).contains(recherche)
+                        || normaliser(d.getDate()).contains(recherche)
+                        || normaliser(d.getStatut()).contains(recherche)
+                        || normaliser(d.email).contains(recherche)
+                        || normaliser(d.telephone).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(validationsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -154,7 +195,7 @@ public class AdminValidationsController {
         long refuses = toutesLesDemandes.stream().filter(d -> "Refusé".equalsIgnoreCase(d.getStatut())).count();
 
         kpiAttenteLabel.setText(attente + (attente > 1 ? " dossiers" : " dossier"));
-        kpiValidesLabel.setText((86 + valides) + " praticiens");
+        kpiValidesLabel.setText(valides + (valides > 1 ? " praticiens" : " praticien"));
         kpiRefusesLabel.setText(refuses + (refuses > 1 ? " dossiers" : " dossier"));
     }
 
@@ -205,16 +246,14 @@ public class AdminValidationsController {
         btnRef.getStyleClass().add("bouton-secondaire");
         btnRef.setStyle("-fx-text-fill: #DC2626;");
         btnRef.setOnAction(e -> {
-            d.setStatut("Refusé");
-            appliquerFiltre();
+            traiterDecision(d, false);
             modal.close();
         });
 
         Button btnVal = new Button("Valider et activer le compte");
         btnVal.getStyleClass().add("bouton-primaire");
         btnVal.setOnAction(e -> {
-            d.setStatut("Validé");
-            appliquerFiltre();
+            traiterDecision(d, true);
             modal.close();
         });
 
@@ -231,10 +270,16 @@ public class AdminValidationsController {
     }
 
     public static class DemandeMedecinItem {
+        private final int idMedecin;
         private final SimpleStringProperty nom, ordre, specialite, clinique, date, statut;
         final String email, telephone;
 
         public DemandeMedecinItem(String nom, String ordre, String specialite, String clinique, String date, String statut, String email, String telephone) {
+            this(0, nom, ordre, specialite, clinique, date, statut, email, telephone);
+        }
+
+        public DemandeMedecinItem(int idMedecin, String nom, String ordre, String specialite, String clinique, String date, String statut, String email, String telephone) {
+            this.idMedecin = idMedecin;
             this.nom = new SimpleStringProperty(nom);
             this.ordre = new SimpleStringProperty(ordre);
             this.specialite = new SimpleStringProperty(specialite);
@@ -245,10 +290,13 @@ public class AdminValidationsController {
             this.telephone = telephone;
         }
 
+        public int getIdMedecin() { return idMedecin; }
+
         public String getNom() { return nom.get(); }
         public String getOrdre() { return ordre.get(); }
         public String getSpecialite() { return specialite.get(); }
         public String getClinique() { return clinique.get(); }
+        public String getDate() { return date.get(); }
         public String getStatut() { return statut.get(); }
         public void setStatut(String s) { this.statut.set(s); }
 

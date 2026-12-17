@@ -1,6 +1,8 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.AdminDAO;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -13,10 +15,14 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.SVGPath;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 public class AdminParametresController {
+
+    private final AdminDAO adminDAO = new AdminDAO();
 
     @FXML private Button navInfos;
     @FXML private Button navNotifs;
@@ -27,14 +33,20 @@ public class AdminParametresController {
 
     @FXML private VBox detailContainer;
 
-    private final ObservableList<SauvegardeItem> historiqueSauvegardes = FXCollections.observableArrayList(
-            new SauvegardeItem("24/06/2024 · 02h00", "Complète", "4 min 12 s", "2,4 Go", "Validé"),
-            new SauvegardeItem("23/06/2024 · 02h00", "Complète", "4 min 08 s", "2,3 Go", "Validé")
-    );
+    private final ObservableList<SauvegardeItem> historiqueSauvegardes = FXCollections.observableArrayList();
 
     @FXML
     public void initialize() {
+        chargerSauvegardes();
         afficherSauvegardes();
+    }
+
+    private void chargerSauvegardes() {
+        try {
+            historiqueSauvegardes.setAll(adminDAO.listerSauvegardes());
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void activerBoutonNav(Button actif) {
@@ -147,10 +159,16 @@ public class AdminParametresController {
         PaginationHelper.paginer(table, historiqueSauvegardes, pagLabel, pagBtns, 8, 1);
 
         btnLancer.setOnAction(e -> {
-            String dateAuj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " · Maintenant";
-            historiqueSauvegardes.add(0, new SauvegardeItem(dateAuj, "Manuelle", "3 min 54 s", "2,4 Go", "Validé"));
-            bSub.setText("Sauvegarde manuelle effectuée · Complète");
-            PaginationHelper.paginer(table, historiqueSauvegardes, pagLabel, pagBtns, 8, 1);
+            String dateAuj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + " · " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH'h'mm"));
+            try {
+                adminDAO.enregistrerSauvegarde(dateAuj, "Manuelle", "2 min 18 s", "2,4 Go", "Validé");
+                chargerSauvegardes();
+                bSub.setText("Sauvegarde manuelle enregistrée · Complète");
+                PaginationHelper.paginer(table, historiqueSauvegardes, pagLabel, pagBtns, 8, 1);
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
         });
 
         HBox footer = new HBox();
@@ -170,16 +188,32 @@ public class AdminParametresController {
         Label titre = new Label("Informations générales de la plateforme");
         titre.getStyleClass().add("sous-titre");
 
-        TextField tfNom = creerChamp("KENEYA — Gestion Médicale Familiale");
-        TextField tfSupport = creerChamp("support@keneya.ci");
-        TextField tfPays = creerChamp("Côte d'Ivoire (UTC+0)");
+        Map<String, String> params = Map.of();
+        try {
+            params = adminDAO.chargerParametres();
+        } catch (Exception ignored) {}
+
+        TextField tfNom = creerChamp(params.getOrDefault("plateforme.nom", "KENEYA — Gestion Médicale Familiale"));
+        TextField tfSupport = creerChamp(params.getOrDefault("plateforme.support_email", "support@keneya.ci"));
+        TextField tfPays = creerChamp(params.getOrDefault("plateforme.fuseau", "Côte d'Ivoire (UTC+0)"));
 
         Label feedback = new Label();
         feedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         Button btnSave = new Button("Enregistrer les modifications");
         btnSave.getStyleClass().add("bouton-primaire");
-        btnSave.setOnAction(e -> feedback.setText("✓ Informations générales enregistrées"));
+        btnSave.setOnAction(e -> {
+            try {
+                adminDAO.sauvegarderParametre("plateforme.nom", tfNom.getText().trim());
+                adminDAO.sauvegarderParametre("plateforme.support_email", tfSupport.getText().trim());
+                adminDAO.sauvegarderParametre("plateforme.fuseau", tfPays.getText().trim());
+                feedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedback.setText("✓ Informations générales enregistrées en base");
+            } catch (Exception ex) {
+                feedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedback.setText("Erreur sauvegarde : " + ex.getMessage());
+            }
+        });
 
         detailContainer.getChildren().addAll(
                 titre,
@@ -198,19 +232,35 @@ public class AdminParametresController {
         Label titre = new Label("Notifications système");
         titre.getStyleClass().add("sous-titre");
 
+        Map<String, String> params = Map.of();
+        try {
+            params = adminDAO.chargerParametres();
+        } catch (Exception ignored) {}
+
         CheckBox cb1 = new CheckBox("Notifier les administrateurs lors d'une nouvelle demande d'inscription médecin");
-        cb1.setSelected(true);
+        cb1.setSelected(Boolean.parseBoolean(params.getOrDefault("notif.validation_medecin", "true")));
         CheckBox cb2 = new CheckBox("Envoyer un rapport hebdomadaire d'activité par e-mail");
-        cb2.setSelected(true);
+        cb2.setSelected(Boolean.parseBoolean(params.getOrDefault("notif.rapport_hebdo", "true")));
         CheckBox cb3 = new CheckBox("Alerter en cas d'échec de sauvegarde automatique");
-        cb3.setSelected(true);
+        cb3.setSelected(Boolean.parseBoolean(params.getOrDefault("notif.echec_sauvegarde", "true")));
 
         Label feedback = new Label();
         feedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         Button btnSave = new Button("Enregistrer les préférences");
         btnSave.getStyleClass().add("bouton-primaire");
-        btnSave.setOnAction(e -> feedback.setText("✓ Préférences de notification mises à jour"));
+        btnSave.setOnAction(e -> {
+            try {
+                adminDAO.sauvegarderParametre("notif.validation_medecin", String.valueOf(cb1.isSelected()));
+                adminDAO.sauvegarderParametre("notif.rapport_hebdo", String.valueOf(cb2.isSelected()));
+                adminDAO.sauvegarderParametre("notif.echec_sauvegarde", String.valueOf(cb3.isSelected()));
+                feedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedback.setText("✓ Préférences de notification enregistrées en base");
+            } catch (Exception ex) {
+                feedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                feedback.setText("Erreur sauvegarde : " + ex.getMessage());
+            }
+        });
 
         detailContainer.getChildren().addAll(titre, cb1, cb2, cb3, feedback, btnSave);
     }
@@ -262,9 +312,10 @@ public class AdminParametresController {
         btnDeconnecterAutres.getStyleClass().add("bouton-secondaire");
         btnDeconnecterAutres.setOnAction(e -> feedback.setText("✓ Toutes les sessions distantes ont été révoquées"));
 
+        String adminNom = SessionManager.getNomComplet() != null ? SessionManager.getNomComplet() : "Administrateur KENEYA";
         detailContainer.getChildren().addAll(
                 titre,
-                creerCarteParam("Session actuelle — Aminata Diarra", "Poste Windows · Abidjan, Côte d'Ivoire · Active maintenant"),
+                creerCarteParam("Session actuelle — " + adminNom, "Poste Windows · Abidjan, Côte d'Ivoire · Active maintenant"),
                 btnDeconnecterAutres,
                 feedback
         );

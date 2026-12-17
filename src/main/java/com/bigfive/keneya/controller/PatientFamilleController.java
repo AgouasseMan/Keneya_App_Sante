@@ -1,16 +1,27 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.MedecinChoix;
+import com.bigfive.keneya.dao.PatientDAO.MembreFamilleData;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class PatientFamilleController {
+
+    private static final DateTimeFormatter DATE_FR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private final PatientDAO patientDAO = new PatientDAO();
 
     @FXML private Label medecinAvatarLabel;
     @FXML private Label medecinNomLabel;
@@ -30,23 +41,63 @@ public class PatientFamilleController {
 
     @FXML
     public void initialize() {
-        membres.add(new MembreFamille("JK", "Jean Koné", "38 ans", "Responsable familial",
-                "14/03/1986", "Masculin", "O+", "+225 07 08 09 10 11",
-                "Accès autorisé au responsable familial"));
+        chargerMedecinReferent();
+        chargerMembres();
+    }
 
-        membres.add(new MembreFamille("MK", "Mariam Koné", "34 ans", "Conjointe",
-                "22/08/1990", "Féminin", "A+", "+225 05 44 33 22 11",
-                "Accès partagé avec le responsable familial"));
+    private void chargerMedecinReferent() {
+        try {
+            if (SessionManager.getIdFamille() <= 0) return;
+            MedecinChoix ref = patientDAO.chargerMedecinReferent(SessionManager.getIdFamille());
+            if (ref != null) {
+                medecinNomLabel.setText(ref.libelle());
+                medecinAvatarLabel.setText(extraireInitiales(ref.nomComplet().replace("Dr.", "").trim()));
+            } else {
+                medecinNomLabel.setText("Aucun médecin référent défini");
+                medecinAvatarLabel.setText("--");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
 
-        membres.add(new MembreFamille("AK", "Aya Koné", "4 ans", "Fille",
-                "10/05/2020", "Féminin", "O+", "Rattachée au responsable familial",
-                "Accès géré par Jean Koné (Responsable familial)"));
+    private void chargerMembres() {
+        membres.clear();
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                for (MembreFamilleData d : patientDAO.listerMembresFamille(SessionManager.getIdFamille())) {
+                    membres.add(new MembreFamille(
+                            d,
+                            d.initiales(),
+                            d.nomComplet(),
+                            d.age(),
+                            d.lienParente(),
+                            d.dateNaissanceFr(),
+                            d.sexeUi(),
+                            d.groupeSanguin(),
+                            d.contact(),
+                            "Accès géré par " + (SessionManager.getNomComplet() != null ? SessionManager.getNomComplet() : "le responsable familial")
+                    ));
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
-        membres.add(new MembreFamille("KK", "Kévin Koné", "1 an", "Fils",
-                "18/01/2023", "Masculin", "A+", "Rattaché au responsable familial",
-                "Accès géré par Jean Koné (Responsable familial)"));
+        if (!membres.isEmpty()) {
+            selectionnerMembre(membres.get(0));
+        } else {
+            rafraichirListeMembres();
+        }
+    }
 
-        selectionnerMembre(membres.get(0));
+    private String extraireInitiales(String nom) {
+        String clean = nom == null ? "" : nom.trim();
+        if (clean.isEmpty()) return "KN";
+        String[] parts = clean.split("\\s+");
+        return parts.length >= 2
+                ? ("" + parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase()
+                : clean.substring(0, Math.min(2, clean.length())).toUpperCase();
     }
 
     private void selectionnerMembre(MembreFamille membre) {
@@ -125,25 +176,36 @@ public class PatientFamilleController {
 
     @FXML
     private void handleChangerMedecin() {
-        List<String> medecins = List.of(
-                "Dr. Brou Koffi — Médecin généraliste",
-                "Dr. Yao Kouassi — Pédiatre",
-                "Dr. Aïcha Traoré — Cardiologue",
-                "Dr. Koffi Mensah — Médecin de famille"
-        );
+        Map<String, MedecinChoix> medecinsMap = new LinkedHashMap<>();
+        try {
+            for (MedecinChoix m : patientDAO.listerMedecinsValides()) {
+                medecinsMap.put(m.libelle(), m);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        if (medecinsMap.isEmpty()) return;
 
-        ChoiceDialog<String> dialog = new ChoiceDialog<>(medecinNomLabel.getText(), medecins);
+        List<String> medecins = new ArrayList<>(medecinsMap.keySet());
+        String defaut = medecins.contains(medecinNomLabel.getText()) ? medecinNomLabel.getText() : medecins.get(0);
+
+        ChoiceDialog<String> dialog = new ChoiceDialog<>(defaut, medecins);
         dialog.setTitle("KENEYA — Médecin référent");
         dialog.setHeaderText("Choisir le médecin de famille référent");
         dialog.setContentText("Praticien :");
 
         Optional<String> choix = dialog.showAndWait();
         choix.ifPresent(nom -> {
-            medecinNomLabel.setText(nom);
-            if (nom.contains("Yao Kouassi")) medecinAvatarLabel.setText("YK");
-            else if (nom.contains("Aïcha Traoré")) medecinAvatarLabel.setText("AT");
-            else if (nom.contains("Koffi Mensah")) medecinAvatarLabel.setText("KM");
-            else medecinAvatarLabel.setText("BK");
+            MedecinChoix m = medecinsMap.get(nom);
+            if (m != null && SessionManager.getIdFamille() > 0) {
+                try {
+                    patientDAO.affecterMedecinReferent(SessionManager.getIdFamille(), m.idMedecin());
+                    chargerMedecinReferent();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    new Alert(Alert.AlertType.ERROR, "Erreur affectation médecin : " + ex.getMessage(), ButtonType.OK).showAndWait();
+                }
+            }
         });
     }
 
@@ -198,27 +260,37 @@ public class PatientFamilleController {
         dialog.setResultConverter(btn -> {
             if (btn == btnValider && !nomField.getText().trim().isEmpty()) {
                 String nom = nomField.getText().trim();
-                String[] parts = nom.split("\\s+");
-                String init = parts.length >= 2
-                        ? ("" + parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase()
-                        : nom.substring(0, Math.min(2, nom.length())).toUpperCase();
-
-                String age = ageField.getText().trim().isEmpty() ? "N/A" : ageField.getText().trim();
                 String dob = dobField.getText().trim().isEmpty() ? "01/01/2018" : dobField.getText().trim();
-                String contact = contactField.getText().trim().isEmpty() ? "Rattaché au responsable familial" : contactField.getText().trim();
-
-                return new MembreFamille(init, nom, age, lienCombo.getValue(),
-                        dob, sexeCombo.getValue(), sangCombo.getValue(), contact,
-                        "Accès géré par Jean Koné (Responsable familial)");
+                LocalDate dateNaiss;
+                try {
+                    dateNaiss = LocalDate.parse(dob, DATE_FR);
+                } catch (Exception ex) {
+                    dateNaiss = LocalDate.of(2018, 1, 1);
+                }
+                try {
+                    if (SessionManager.getIdFamille() > 0) {
+                        patientDAO.ajouterMembreFamille(
+                                SessionManager.getIdFamille(),
+                                nom,
+                                dateNaiss,
+                                sexeCombo.getValue(),
+                                sangCombo.getValue(),
+                                lienCombo.getValue()
+                        );
+                    }
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    new Alert(Alert.AlertType.ERROR, "Erreur ajout membre : " + ex.getMessage(), ButtonType.OK).showAndWait();
+                    return null;
+                }
+                return new MembreFamille(null, extraireInitiales(nom), nom, ageField.getText().trim(), lienCombo.getValue(),
+                        dob, sexeCombo.getValue(), sangCombo.getValue(), contactField.getText().trim(), "");
             }
             return null;
         });
 
         Optional<MembreFamille> resultat = dialog.showAndWait();
-        resultat.ifPresent(nouveau -> {
-            membres.add(nouveau);
-            selectionnerMembre(nouveau);
-        });
+        resultat.ifPresent(nouveau -> chargerMembres());
     }
 
     @FXML
@@ -251,17 +323,28 @@ public class PatientFamilleController {
         dialog.setResultConverter(btn -> btn == btnSave);
 
         if (dialog.showAndWait().orElse(false)) {
-            membreSelectionne.dateNaissance = dobField.getText().trim();
-            membreSelectionne.groupeSanguin = sangCombo.getValue();
-            membreSelectionne.contact = contactField.getText().trim();
-            afficherDetailsMembre(membreSelectionne);
+            LocalDate nouvelleDob = membreSelectionne.data != null ? membreSelectionne.data.dateNaissance() : LocalDate.of(1990, 1, 1);
+            try {
+                nouvelleDob = LocalDate.parse(dobField.getText().trim(), DATE_FR);
+            } catch (Exception ignored) {}
+
+            try {
+                if (membreSelectionne.data != null) {
+                    patientDAO.modifierMembreFamille(membreSelectionne.data, nouvelleDob, sangCombo.getValue());
+                    chargerMembres();
+                }
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                new Alert(Alert.AlertType.ERROR, "Erreur modification : " + ex.getMessage(), ButtonType.OK).showAndWait();
+            }
         }
     }
 
     @FXML
     private void handleArchiverMembre() {
         if (membreSelectionne == null) return;
-        if ("Responsable familial".equalsIgnoreCase(membreSelectionne.lienParente)) {
+        if ("Responsable familial".equalsIgnoreCase(membreSelectionne.lienParente)
+                || "Chef de famille".equalsIgnoreCase(membreSelectionne.lienParente)) {
             Alert info = new Alert(Alert.AlertType.WARNING);
             info.setTitle("KENEYA — Action impossible");
             info.setHeaderText("Responsable familial principal");
@@ -276,9 +359,14 @@ public class PatientFamilleController {
         confirm.setContentText("Le membre sera retiré de la liste active du foyer.");
 
         if (confirm.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
-            membres.remove(membreSelectionne);
-            if (!membres.isEmpty()) {
-                selectionnerMembre(membres.get(0));
+            try {
+                if (membreSelectionne.data != null) {
+                    patientDAO.supprimerMembreFamille(membreSelectionne.data.idMembre());
+                }
+                chargerMembres();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                new Alert(Alert.AlertType.ERROR, "Erreur suppression : " + ex.getMessage(), ButtonType.OK).showAndWait();
             }
         }
     }
@@ -305,6 +393,7 @@ public class PatientFamilleController {
     }
 
     private static class MembreFamille {
+        final MembreFamilleData data;
         String initiales;
         String nomComplet;
         String age;
@@ -315,9 +404,10 @@ public class PatientFamilleController {
         String contact;
         String autorisation;
 
-        MembreFamille(String initiales, String nomComplet, String age, String lienParente,
+        MembreFamille(MembreFamilleData data, String initiales, String nomComplet, String age, String lienParente,
                       String dateNaissance, String sexe, String groupeSanguin,
                       String contact, String autorisation) {
+            this.data = data;
             this.initiales = initiales;
             this.nomComplet = nomComplet;
             this.age = age;

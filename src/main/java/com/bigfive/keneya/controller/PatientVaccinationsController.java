@@ -1,6 +1,9 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -14,13 +17,15 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.text.Normalizer;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public class PatientVaccinationsController {
 
+    @FXML private TextField searchVaccinField;
     @FXML private ComboBox<String> membreFilterCombo;
     @FXML private ComboBox<String> statutFilterCombo;
 
@@ -35,11 +40,13 @@ public class PatientVaccinationsController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final PatientDAO patientDAO = new PatientDAO();
     private final ObservableList<VaccinItem> tousLesVaccins = FXCollections.observableArrayList();
+    private final Map<String, Integer> membresIds = new LinkedHashMap<>();
 
     @FXML
     public void initialize() {
-        membreFilterCombo.setItems(FXCollections.observableArrayList("Tous les membres", "Aya Koné", "Kévin Bamba", "Jean Koné", "Mariam Koné"));
+        chargerMembresCombo();
         membreFilterCombo.setValue("Tous les membres");
 
         statutFilterCombo.setItems(FXCollections.observableArrayList("Tous les statuts", "À jour", "Rappel prévu"));
@@ -72,9 +79,16 @@ public class PatientVaccinationsController {
                 btnValider.setStyle("-fx-padding: 4px 10px; -fx-font-size: 11px; -fx-cursor: hand;");
                 btnValider.setOnAction(e -> {
                     VaccinItem v = getTableView().getItems().get(getIndex());
-                    v.setDate(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-                    v.setStatut("À jour");
-                    appliquerFiltres();
+                    try {
+                        if (v.getIdVaccin() > 0) {
+                            patientDAO.marquerVaccinFait(v.getIdVaccin());
+                        }
+                        chargerVaccins();
+                        appliquerFiltres();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        new Alert(Alert.AlertType.ERROR, "Erreur mise à jour vaccin : " + ex.getMessage(), ButtonType.OK).showAndWait();
+                    }
                 });
             }
 
@@ -91,25 +105,69 @@ public class PatientVaccinationsController {
             }
         });
 
-        tousLesVaccins.addAll(
-                new VaccinItem("Aya Koné", "ROR (Rougeole-Oreillons-Rubéole)", "Dose 2", "14/03/2025", "—", "À jour"),
-                new VaccinItem("Kévin Bamba", "DTCoq-Polio", "Rappel", "12/01/2025", "12/01/2027", "Rappel prévu"),
-                new VaccinItem("Jean Koné", "Fièvre jaune", "Unique", "05/06/2023", "—", "À jour")
-        );
+        chargerVaccins();
 
+        if (searchVaccinField != null) {
+            searchVaccinField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltres());
+        }
         membreFilterCombo.setOnAction(e -> appliquerFiltres());
         statutFilterCombo.setOnAction(e -> appliquerFiltres());
 
         appliquerFiltres();
     }
 
+    private void chargerMembresCombo() {
+        membresIds.clear();
+        ObservableList<String> noms = FXCollections.observableArrayList("Tous les membres");
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                    membresIds.put(m.nomComplet(), m.idMembre());
+                    noms.add(m.nomComplet());
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        membreFilterCombo.setItems(noms);
+    }
+
+    private void chargerVaccins() {
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                tousLesVaccins.setAll(patientDAO.listerVaccinationsFamille(SessionManager.getIdFamille()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            tousLesVaccins.clear();
+        }
+    }
+
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
         String membre = membreFilterCombo.getValue();
         String statut = statutFilterCombo.getValue();
+        String recherche = (searchVaccinField != null) ? normaliser(searchVaccinField.getText()) : "";
 
         List<VaccinItem> filtres = tousLesVaccins.stream()
-                .filter(v -> membre == null || "Tous les membres".equals(membre) || v.getMembre().equalsIgnoreCase(membre))
-                .filter(v -> statut == null || "Tous les statuts".equals(statut) || v.getStatut().equalsIgnoreCase(statut))
+                .filter(v -> membre == null || "Tous les membres".equals(membre) || normaliser(v.getMembre()).equals(normaliser(membre)))
+                .filter(v -> statut == null || "Tous les statuts".equals(statut) || normaliser(v.getStatut()).equals(normaliser(statut)))
+                .filter(v -> recherche.isEmpty()
+                        || normaliser(v.getMembre()).contains(recherche)
+                        || normaliser(v.getVaccin()).contains(recherche)
+                        || normaliser(v.getDose()).contains(recherche)
+                        || normaliser(v.getDate()).contains(recherche)
+                        || normaliser(v.getRappel()).contains(recherche)
+                        || normaliser(v.getStatut()).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(vaccinsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -130,8 +188,10 @@ public class PatientVaccinationsController {
         Label titre = new Label("Ajouter un vaccin au carnet");
         titre.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
-        ComboBox<String> cbMembre = new ComboBox<>(FXCollections.observableArrayList("Aya Koné", "Kévin Bamba", "Jean Koné", "Mariam Koné"));
-        cbMembre.setValue("Aya Koné");
+        ComboBox<String> cbMembre = new ComboBox<>(FXCollections.observableArrayList(membresIds.keySet()));
+        if (!cbMembre.getItems().isEmpty()) {
+            cbMembre.setValue(cbMembre.getItems().get(0));
+        }
         cbMembre.setMaxWidth(Double.MAX_VALUE);
         cbMembre.setPrefHeight(36.0);
 
@@ -155,11 +215,17 @@ public class PatientVaccinationsController {
         btnSave.getStyleClass().add("bouton-primaire");
         btnSave.setOnAction(e -> {
             String nomV = tfVaccin.getText().trim();
-            if (!nomV.isEmpty()) {
-                String auj = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                tousLesVaccins.add(0, new VaccinItem(cbMembre.getValue(), nomV, tfDose.getText().trim(), auj, "—", "À jour"));
-                appliquerFiltres();
-                modal.close();
+            Integer idMembre = cbMembre.getValue() != null ? membresIds.get(cbMembre.getValue()) : null;
+            if (!nomV.isEmpty() && idMembre != null) {
+                try {
+                    patientDAO.ajouterVaccination(idMembre, nomV, tfDose.getText().trim());
+                    chargerVaccins();
+                    appliquerFiltres();
+                    modal.close();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    new Alert(Alert.AlertType.ERROR, "Erreur ajout vaccin : " + ex.getMessage(), ButtonType.OK).showAndWait();
+                }
             }
         });
 
@@ -182,9 +248,15 @@ public class PatientVaccinationsController {
     }
 
     public static class VaccinItem {
+        private final int idVaccin;
         private final SimpleStringProperty membre, vaccin, dose, date, rappel, statut;
 
         public VaccinItem(String membre, String vaccin, String dose, String date, String rappel, String statut) {
+            this(0, membre, vaccin, dose, date, rappel, statut);
+        }
+
+        public VaccinItem(int idVaccin, String membre, String vaccin, String dose, String date, String rappel, String statut) {
+            this.idVaccin = idVaccin;
             this.membre = new SimpleStringProperty(membre);
             this.vaccin = new SimpleStringProperty(vaccin);
             this.dose = new SimpleStringProperty(dose);
@@ -193,8 +265,14 @@ public class PatientVaccinationsController {
             this.statut = new SimpleStringProperty(statut);
         }
 
+        public int getIdVaccin() { return idVaccin; }
+
         public String getMembre() { return membre.get(); }
+        public String getVaccin() { return vaccin.get(); }
+        public String getDose() { return dose.get(); }
+        public String getDate() { return date.get(); }
         public void setDate(String v) { date.set(v); }
+        public String getRappel() { return rappel.get(); }
         public String getStatut() { return statut.get(); }
         public void setStatut(String s) { statut.set(s); }
 

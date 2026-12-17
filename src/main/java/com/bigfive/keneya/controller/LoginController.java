@@ -1,5 +1,8 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.AuthDAO;
+import com.bigfive.keneya.util.SessionManager;
+import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
@@ -7,11 +10,13 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public class LoginController {
@@ -22,21 +27,46 @@ public class LoginController {
 
     @FXML private TextField emailField;
     @FXML private PasswordField passwordField;
+    @FXML private TextField passwordVisibleField;
+    @FXML private Button togglePasswordButton;
     @FXML private Label errorLabel;
     @FXML private Button loginButton;
 
+    private final AuthDAO authDAO = new AuthDAO();
     private String selectedRole = "PATIENT";
+    private boolean motDePasseVisible = false;
 
     @FXML
     public void initialize() {
+        if (passwordVisibleField != null && passwordField != null) {
+            passwordVisibleField.textProperty().bindBidirectional(passwordField.textProperty());
+        }
         handleSelectPatient();
+    }
+
+    @FXML
+    private void handleTogglePassword() {
+        motDePasseVisible = !motDePasseVisible;
+
+        passwordVisibleField.setVisible(motDePasseVisible);
+        passwordVisibleField.setManaged(motDePasseVisible);
+
+        passwordField.setVisible(!motDePasseVisible);
+        passwordField.setManaged(!motDePasseVisible);
+
+        togglePasswordButton.setText(motDePasseVisible ? "🙈" : "👁");
+    }
+
+    private String getMotDePasseSaisi() {
+        String valeur = motDePasseVisible ? passwordVisibleField.getText() : passwordField.getText();
+        return valeur == null ? "" : valeur;
     }
 
     @FXML
     private void handleSelectPatient() {
         selectedRole = "PATIENT";
         activerOngletRole(btnRolePatient);
-        emailField.setPromptText("jean.kone@keneya.ci");
+        emailField.setPromptText("moussa.kone@gmail.com");
         masquerErreur();
     }
 
@@ -44,7 +74,7 @@ public class LoginController {
     private void handleSelectMedecin() {
         selectedRole = "MEDECIN";
         activerOngletRole(btnRoleMedecin);
-        emailField.setPromptText("yao.kouassi@keneya.ci");
+        emailField.setPromptText("dr.yao@pisam.ci");
         masquerErreur();
     }
 
@@ -65,15 +95,39 @@ public class LoginController {
 
     @FXML
     private void handleLogin() {
+        masquerErreur();
+        AuthDAO.AuthResult auth = authDAO.authentifier(
+                emailField.getText(),
+                getMotDePasseSaisi(),
+                selectedRole
+        );
+        if (!auth.succes()) {
+            afficherErreur(auth.messageErreur());
+            return;
+        }
+
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/main_layout.fxml"));
             Parent root = loader.load();
 
             MainLayoutController mainController = loader.getController();
             mainController.setRole(selectedRole);
+            if (SessionManager.getNomComplet() != null) {
+                mainController.mettreAJourNomUtilisateur(SessionManager.getNomComplet());
+            }
 
             Stage stage = (Stage) loginButton.getScene().getWindow();
+            boolean wasMaximized = stage.isMaximized();
+            boolean wasFullScreen = stage.isFullScreen();
+
             stage.setScene(new Scene(root, 1280, 680));
+            stage.setResizable(true);
+
+            if (wasFullScreen) {
+                stage.setFullScreen(true);
+            } else if (wasMaximized) {
+                stage.setMaximized(true);
+            }
         } catch (Exception e) {
             e.printStackTrace();
             afficherErreur("Impossible d'ouvrir l'espace " + selectedRole + ".");
@@ -91,11 +145,154 @@ public class LoginController {
 
     @FXML
     private void handleCreerCompte() {
-        ouvrirModaleSimple(
-                "Créer un compte KENEYA",
-                "Renseignez votre adresse e-mail pour créer un espace Famille ou demander une validation Praticien.",
-                "Continuer"
-        );
+        Stage modal = new Stage();
+        modal.initModality(Modality.APPLICATION_MODAL);
+        modal.initOwner(loginButton.getScene().getWindow());
+        modal.setTitle("KENEYA — Créer un compte");
+
+        VBox box = new VBox(12.0);
+        box.setPrefWidth(480.0);
+        box.setPadding(new Insets(24.0));
+        box.setStyle("-fx-background-color: #FFFFFF;");
+
+        Label lblTit = new Label("Créer un compte KENEYA");
+        lblTit.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+
+        ComboBox<String> cbType = new ComboBox<>(FXCollections.observableArrayList("Patient (Famille)", "Médecin"));
+        cbType.setValue("MEDECIN".equals(selectedRole) ? "Médecin" : "Patient (Famille)");
+        cbType.setMaxWidth(Double.MAX_VALUE);
+
+        TextField tfNom = new TextField(); tfNom.setPromptText("Nom"); tfNom.getStyleClass().add("champ-texte");
+        TextField tfPrenom = new TextField(); tfPrenom.setPromptText("Prénom"); tfPrenom.getStyleClass().add("champ-texte");
+        TextField tfEmail = new TextField(); tfEmail.setPromptText("nom@exemple.ci"); tfEmail.getStyleClass().add("champ-texte");
+        TextField tfTel = new TextField(); tfTel.setPromptText("+225 07 ..."); tfTel.getStyleClass().add("champ-texte");
+        PasswordField pfMdp = new PasswordField(); pfMdp.setPromptText("Mot de passe"); pfMdp.getStyleClass().add("champ-texte");
+
+        // Champs Patient
+        TextField tfFamille = new TextField(); tfFamille.setPromptText("Ex : Famille Koné"); tfFamille.getStyleClass().add("champ-texte");
+        DatePicker dpNaissance = new DatePicker(LocalDate.of(1995, 1, 1));
+        dpNaissance.setMaxWidth(Double.MAX_VALUE);
+        ComboBox<String> cbSexe = new ComboBox<>(FXCollections.observableArrayList("M", "F"));
+        cbSexe.setValue("M");
+        ComboBox<String> cbGroupe = new ComboBox<>(FXCollections.observableArrayList("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"));
+        cbGroupe.setValue("O+");
+
+        // Champs Médecin
+        List<String> specsDb = authDAO.listerNomsActifs("specialites");
+        if (specsDb.isEmpty()) specsDb = List.of("Médecine Générale", "Pédiatrie", "Cardiologie", "Gynécologie-Obstétrique", "Dermatologie");
+        ComboBox<String> cbSpec = new ComboBox<>(FXCollections.observableArrayList(specsDb));
+        cbSpec.setValue(specsDb.get(0));
+        cbSpec.setMaxWidth(Double.MAX_VALUE);
+
+        TextField tfOrdre = new TextField(); tfOrdre.setPromptText("Ex : ONMCI-2026-200"); tfOrdre.getStyleClass().add("champ-texte");
+
+        List<String> clinDb = authDAO.listerNomsActifs("cliniques");
+        if (clinDb.isEmpty()) clinDb = List.of("Polyclinique PISAM Cocody", "Clinique Farah Marcory");
+        ComboBox<String> cbClinique = new ComboBox<>(FXCollections.observableArrayList(clinDb));
+        cbClinique.setValue(clinDb.get(0));
+        cbClinique.setMaxWidth(Double.MAX_VALUE);
+
+        TextField tfVille = new TextField("Abidjan"); tfVille.getStyleClass().add("champ-texte");
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        grid.add(new Label("Type de compte :"), 0, 0); grid.add(cbType, 1, 0);
+        grid.add(new Label("Nom * :"), 0, 1); grid.add(tfNom, 1, 1);
+        grid.add(new Label("Prénom * :"), 0, 2); grid.add(tfPrenom, 1, 2);
+        grid.add(new Label("E-mail * :"), 0, 3); grid.add(tfEmail, 1, 3);
+        grid.add(new Label("Téléphone * :"), 0, 4); grid.add(tfTel, 1, 4);
+        grid.add(new Label("Mot de passe * :"), 0, 5); grid.add(pfMdp, 1, 5);
+
+        VBox specifiqueBox = new VBox(8.0);
+        Runnable majSpecifique = () -> {
+            specifiqueBox.getChildren().clear();
+            if ("Médecin".equals(cbType.getValue())) {
+                specifiqueBox.getChildren().addAll(
+                        new Label("Spécialité :"), cbSpec,
+                        new Label("Numéro d'ordre * :"), tfOrdre,
+                        new Label("Clinique :"), cbClinique,
+                        new Label("Ville :"), tfVille
+                );
+            } else {
+                HBox rowSg = new HBox(10.0, new Label("Sexe :"), cbSexe, new Label("Groupe sanguin :"), cbGroupe);
+                rowSg.setAlignment(Pos.CENTER_LEFT);
+                specifiqueBox.getChildren().addAll(
+                        new Label("Nom du foyer familial :"), tfFamille,
+                        new Label("Date de naissance :"), dpNaissance,
+                        rowSg
+                );
+            }
+            modal.sizeToScene();
+        };
+        cbType.setOnAction(e -> majSpecifique.run());
+
+        Label lblFeedback = new Label();
+        lblFeedback.setWrapText(true);
+
+        HBox actions = new HBox(10.0);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        Button btnAnnuler = new Button("Fermer");
+        btnAnnuler.getStyleClass().add("bouton-secondaire");
+        btnAnnuler.setOnAction(e -> modal.close());
+
+        Button btnOk = new Button("Créer le compte");
+        btnOk.getStyleClass().add("bouton-primaire");
+        btnOk.setOnAction(e -> {
+            String nom = tfNom.getText().trim();
+            String prenom = tfPrenom.getText().trim();
+            String email = tfEmail.getText().trim();
+            String tel = tfTel.getText().trim();
+            String mdp = pfMdp.getText();
+            if (nom.isEmpty() || prenom.isEmpty() || email.isEmpty() || tel.isEmpty() || mdp.isEmpty()) {
+                lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                lblFeedback.setText("Veuillez remplir tous les champs obligatoires (*).");
+                return;
+            }
+
+            AuthDAO.AuthResult res;
+            if ("Médecin".equals(cbType.getValue())) {
+                if (tfOrdre.getText().trim().isEmpty()) {
+                    lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    lblFeedback.setText("Le numéro d'ordre est obligatoire pour un médecin.");
+                    return;
+                }
+                res = authDAO.inscrireMedecin(nom, prenom, email, tel, mdp,
+                        cbSpec.getValue(), tfOrdre.getText().trim(), cbClinique.getValue(), tfVille.getText().trim());
+                if (res.succes()) {
+                    lblFeedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    lblFeedback.setText("✓ Demande médecin enregistrée (en attente de validation Admin).");
+                    handleSelectMedecin();
+                    emailField.setText(email);
+                }
+            } else {
+                String nomFam = tfFamille.getText().trim().isEmpty() ? "Famille " + nom : tfFamille.getText().trim();
+                LocalDate dob = dpNaissance.getValue() != null ? dpNaissance.getValue() : LocalDate.of(1995, 1, 1);
+                res = authDAO.inscrirePatient(nom, prenom, email, tel, mdp, nomFam, dob, cbSexe.getValue(), cbGroupe.getValue());
+                if (res.succes()) {
+                    lblFeedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    lblFeedback.setText("✓ Compte Patient créé ! Vous pouvez maintenant vous connecter.");
+                    handleSelectPatient();
+                    emailField.setText(email);
+                }
+            }
+            if (!res.succes()) {
+                lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                lblFeedback.setText(res.messageErreur());
+            }
+        });
+
+        actions.getChildren().addAll(btnAnnuler, btnOk);
+        box.getChildren().addAll(lblTit, grid, specifiqueBox, lblFeedback, actions);
+        majSpecifique.run();
+
+        Scene scene = new Scene(box);
+        if (getClass().getResource("/css/style.css") != null) {
+            scene.getStylesheets().add(getClass().getResource("/css/style.css").toExternalForm());
+        }
+        modal.setScene(scene);
+        modal.setResizable(false);
+        modal.show();
     }
 
     private void ouvrirModaleSimple(String titre, String description, String boutonValiderTexte) {

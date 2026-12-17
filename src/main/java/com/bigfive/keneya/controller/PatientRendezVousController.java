@@ -1,6 +1,10 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.MedecinChoix;
+import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
 import com.bigfive.keneya.util.PaginationHelper;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -14,8 +18,12 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
-import java.time.format.DateTimeFormatter;
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public class PatientRendezVousController {
@@ -24,6 +32,7 @@ public class PatientRendezVousController {
     @FXML private Button tabAvenir;
     @FXML private Button tabTermines;
     @FXML private Button tabAnnules;
+    @FXML private TextField searchRdvField;
     @FXML private ComboBox<String> membreFilterCombo;
 
     @FXML private TableView<RdvPatientItem> rdvTable;
@@ -37,12 +46,15 @@ public class PatientRendezVousController {
     @FXML private Label paginationInfoLabel;
     @FXML private HBox paginationButtonsBox;
 
+    private final PatientDAO patientDAO = new PatientDAO();
     private final ObservableList<RdvPatientItem> tousLesRdv = FXCollections.observableArrayList();
+    private final Map<String, Integer> membresIds = new LinkedHashMap<>();
+    private final Map<String, MedecinChoix> medecinsParLibelle = new LinkedHashMap<>();
     private String filtreStatut = "TOUS";
 
     @FXML
     public void initialize() {
-        membreFilterCombo.setItems(FXCollections.observableArrayList("Tous les membres", "Jean Koné", "Mariam Koné", "Aya Koné", "Kévin Bamba"));
+        chargerListesDeroulantes();
         membreFilterCombo.setValue("Tous les membres");
 
         colDateHeure.setCellValueFactory(d -> d.getValue().dateHeureProperty());
@@ -76,8 +88,17 @@ public class PatientRendezVousController {
 
                 btnDetails.setOnAction(e -> ouvrirDetailRdv(getTableView().getItems().get(getIndex())));
                 btnAnnuler.setOnAction(e -> {
-                    getTableView().getItems().get(getIndex()).setStatut("Annulé");
-                    appliquerFiltres();
+                    RdvPatientItem r = getTableView().getItems().get(getIndex());
+                    try {
+                        if (r.getIdRdv() > 0) {
+                            patientDAO.annulerRendezVous(r.getIdRdv());
+                        }
+                        chargerRendezVous();
+                        appliquerFiltres();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        new Alert(Alert.AlertType.ERROR, "Erreur annulation : " + ex.getMessage(), ButtonType.OK).showAndWait();
+                    }
                 });
             }
 
@@ -98,14 +119,44 @@ public class PatientRendezVousController {
             }
         });
 
-        tousLesRdv.addAll(
-                new RdvPatientItem("18/12/2026 · 10h30", "Aya Koné", "Dr. Yao Kouassi", "Pédiatrie", "Polyclinique PISAM", "À venir", "Contrôle croissance"),
-                new RdvPatientItem("22/12/2026 · 15h00", "Jean Koné", "Dr. Aïcha Traoré", "Cardiologie", "Clinique Farah", "À venir", "Suivi tensionnel"),
-                new RdvPatientItem("10/12/2026 · 09h00", "Kévin Bamba", "Dr. Yao Kouassi", "Pédiatrie", "Polyclinique PISAM", "Terminé", "Consultation fièvre")
-        );
+        chargerRendezVous();
 
+        if (searchRdvField != null) {
+            searchRdvField.textProperty().addListener((obs, ancienVal, nouveauVal) -> appliquerFiltres());
+        }
         membreFilterCombo.setOnAction(e -> appliquerFiltres());
         appliquerFiltres();
+    }
+
+    private void chargerListesDeroulantes() {
+        membresIds.clear();
+        medecinsParLibelle.clear();
+        ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+                    membresIds.put(m.nomComplet(), m.idMembre());
+                    nomsMembres.add(m.nomComplet());
+                }
+            }
+            for (MedecinChoix med : patientDAO.listerMedecinsValides()) {
+                medecinsParLibelle.put(med.libelle(), med);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        membreFilterCombo.setItems(nomsMembres);
+    }
+
+    private void chargerRendezVous() {
+        try {
+            if (SessionManager.getIdFamille() > 0) {
+                tousLesRdv.setAll(patientDAO.listerRendezVousFamille(SessionManager.getIdFamille()));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            tousLesRdv.clear();
+        }
     }
 
     @FXML private void filtrerTous() { filtreStatut = "TOUS"; activerOnglet(tabTous); appliquerFiltres(); }
@@ -120,11 +171,31 @@ public class PatientRendezVousController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
         String membre = membreFilterCombo.getValue();
+        String recherche = (searchRdvField != null) ? normaliser(searchRdvField.getText()) : "";
+
         List<RdvPatientItem> filtres = tousLesRdv.stream()
-                .filter(r -> "TOUS".equals(filtreStatut) || r.getStatut().equalsIgnoreCase(filtreStatut))
-                .filter(r -> membre == null || "Tous les membres".equals(membre) || r.getMembre().equalsIgnoreCase(membre))
+                .filter(r -> "TOUS".equals(filtreStatut) || normaliser(r.getStatut()).equals(normaliser(filtreStatut)))
+                .filter(r -> membre == null || "Tous les membres".equals(membre) || normaliser(r.getMembre()).equals(normaliser(membre)))
+                .filter(r -> recherche.isEmpty()
+                        || normaliser(r.getMembre()).contains(recherche)
+                        || normaliser(r.getMedecin()).contains(recherche)
+                        || normaliser(r.getSpecialite()).contains(recherche)
+                        || normaliser(r.getClinique()).contains(recherche)
+                        || normaliser(r.getDateHeure()).contains(recherche)
+                        || normaliser(r.getStatut()).contains(recherche)
+                        || normaliser(r.motif).contains(recherche))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(rdvTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -145,21 +216,21 @@ public class PatientRendezVousController {
         Label titre = new Label("Nouveau rendez-vous médical");
         titre.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
-        ComboBox<String> cbMembre = new ComboBox<>(FXCollections.observableArrayList("Jean Koné", "Mariam Koné", "Aya Koné", "Kévin Bamba"));
-        cbMembre.setValue("Aya Koné");
+        ComboBox<String> cbMembre = new ComboBox<>(FXCollections.observableArrayList(membresIds.keySet()));
+        if (!cbMembre.getItems().isEmpty()) {
+            cbMembre.setValue(cbMembre.getItems().get(0));
+        }
         cbMembre.setMaxWidth(Double.MAX_VALUE);
         cbMembre.setPrefHeight(36.0);
 
-        ComboBox<String> cbMedecin = new ComboBox<>(FXCollections.observableArrayList(
-                "Dr. Yao Kouassi — Pédiatrie",
-                "Dr. Aïcha Traoré — Cardiologie",
-                "Dr. Fatou Bamba — Gynécologie"
-        ));
-        cbMedecin.setValue("Dr. Yao Kouassi — Pédiatrie");
+        ComboBox<String> cbMedecin = new ComboBox<>(FXCollections.observableArrayList(medecinsParLibelle.keySet()));
+        if (!cbMedecin.getItems().isEmpty()) {
+            cbMedecin.setValue(cbMedecin.getItems().get(0));
+        }
         cbMedecin.setMaxWidth(Double.MAX_VALUE);
         cbMedecin.setPrefHeight(36.0);
 
-        DatePicker dpDate = new DatePicker();
+        DatePicker dpDate = new DatePicker(LocalDate.now().plusDays(1));
         dpDate.setMaxWidth(Double.MAX_VALUE);
         dpDate.setPrefHeight(36.0);
 
@@ -183,21 +254,24 @@ public class PatientRendezVousController {
         Button btnSave = new Button("Confirmer le rendez-vous");
         btnSave.getStyleClass().add("bouton-primaire");
         btnSave.setOnAction(e -> {
-            String dStr = (dpDate.getValue() != null)
-                    ? dpDate.getValue().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                    : "20/12/2026";
-            String[] parts = cbMedecin.getValue().split(" — ");
-            tousLesRdv.add(0, new RdvPatientItem(
-                    dStr + " · " + cbHeure.getValue(),
-                    cbMembre.getValue(),
-                    parts[0],
-                    parts.length > 1 ? parts[1] : "Médecine générale",
-                    "Polyclinique PISAM",
-                    "À venir",
-                    tfMotif.getText().trim().isEmpty() ? "Consultation" : tfMotif.getText().trim()
-            ));
-            appliquerFiltres();
-            modal.close();
+            Integer idMembre = cbMembre.getValue() != null ? membresIds.get(cbMembre.getValue()) : null;
+            MedecinChoix medecin = cbMedecin.getValue() != null ? medecinsParLibelle.get(cbMedecin.getValue()) : null;
+            if (idMembre == null || medecin == null) return;
+
+            LocalDate date = dpDate.getValue() != null ? dpDate.getValue() : LocalDate.now().plusDays(1);
+            String[] hm = cbHeure.getValue().split("h");
+            LocalTime heure = LocalTime.of(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]));
+            String motif = tfMotif.getText().trim().isEmpty() ? "Consultation" : tfMotif.getText().trim();
+
+            try {
+                patientDAO.reserverRendezVous(medecin, idMembre, date, heure, motif);
+                chargerRendezVous();
+                appliquerFiltres();
+                modal.close();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                new Alert(Alert.AlertType.ERROR, "Erreur réservation : " + ex.getMessage(), ButtonType.OK).showAndWait();
+            }
         });
 
         actions.getChildren().addAll(btnAnnuler, btnSave);
@@ -263,10 +337,16 @@ public class PatientRendezVousController {
     }
 
     public static class RdvPatientItem {
+        private final int idRdv;
         private final SimpleStringProperty dateHeure, membre, medecin, specialite, clinique, statut;
         final String motif;
 
         public RdvPatientItem(String dateHeure, String membre, String medecin, String specialite, String clinique, String statut, String motif) {
+            this(0, dateHeure, membre, medecin, specialite, clinique, statut, motif);
+        }
+
+        public RdvPatientItem(int idRdv, String dateHeure, String membre, String medecin, String specialite, String clinique, String statut, String motif) {
+            this.idRdv = idRdv;
             this.dateHeure = new SimpleStringProperty(dateHeure);
             this.membre = new SimpleStringProperty(membre);
             this.medecin = new SimpleStringProperty(medecin);
@@ -275,6 +355,8 @@ public class PatientRendezVousController {
             this.statut = new SimpleStringProperty(statut);
             this.motif = motif;
         }
+
+        public int getIdRdv() { return idRdv; }
 
         public String getDateHeure() { return dateHeure.get(); }
         public String getMembre() { return membre.get(); }

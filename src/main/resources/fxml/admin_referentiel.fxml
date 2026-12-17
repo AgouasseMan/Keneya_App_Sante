@@ -15,9 +15,12 @@
         <VBox spacing="14.0" styleClass="carte-blanche">
             <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
 
-            <HBox alignment="CENTER_LEFT">
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
                 <Label styleClass="sous-titre" text="Spécialités médicales" />
                 <Region HBox.hgrow="ALWAYS" />
+                <TextField fx:id="searchSpecField" prefHeight="36.0" prefWidth="230.0"
+                           promptText="Rechercher une spécialité..."
+                           styleClass="champ-texte" />
                 <Button onAction="#handleAjouterSpecialite" styleClass="bouton-primaire"
                         text="+ Ajouter une spécialité" />
             </HBox>
@@ -45,9 +48,12 @@
         <VBox spacing="14.0" styleClass="carte-blanche">
             <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
 
-            <HBox alignment="CENTER_LEFT">
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
                 <Label styleClass="sous-titre" text="Cliniques partenaires" />
                 <Region HBox.hgrow="ALWAYS" />
+                <TextField fx:id="searchClinField" prefHeight="36.0" prefWidth="240.0"
+                           promptText="Rechercher (clinique, commune, adresse)..."
+                           styleClass="champ-texte" />
                 <Button onAction="#handleAjouterClinique" styleClass="bouton-primaire"
                         text="+ Ajouter une clinique" />
             </HBox>

@@ -24,6 +24,10 @@
 
             <Region HBox.hgrow="ALWAYS" />
 
+            <TextField fx:id="searchRdvField" prefHeight="36.0" prefWidth="230.0"
+                       promptText="Rechercher un RDV (membre, médecin, clinique)..."
+                       styleClass="champ-texte" />
+
             <ComboBox fx:id="membreFilterCombo" prefHeight="36.0" prefWidth="175.0"
                       style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
 

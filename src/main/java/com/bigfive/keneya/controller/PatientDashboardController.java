@@ -1,5 +1,8 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.DashboardStats;
+import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -9,7 +12,11 @@ import javafx.scene.control.*;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 
+import java.util.Locale;
+
 public class PatientDashboardController {
+
+    private final PatientDAO patientDAO = new PatientDAO();
 
     @FXML private Label kpiRdvValeur;
     @FXML private Label kpiRdvDetail;
@@ -89,12 +96,30 @@ public class PatientDashboardController {
     }
 
     private void chargerDonneesInitiales() {
-        ObservableList<RendezVousItem> liste = FXCollections.observableArrayList(
-                new RendezVousItem("Aya Koné", "Dr. Yao Kouassi", "Pédiatre", "15/12/2026", "09h30", "PISAM Cocody", "Confirmé"),
-                new RendezVousItem("Jean Koné", "Dr. Brou Koffi", "Médecine générale", "22/12/2026", "14h00", "Clinique Danga", "En attente")
-        );
+        ObservableList<RendezVousItem> liste = FXCollections.observableArrayList();
+        try {
+            int idFamille = SessionManager.getIdFamille();
+            if (idFamille > 0) {
+                DashboardStats stats = patientDAO.chargerDashboardStats(idFamille);
+                kpiRdvValeur.setText(stats.rdvAvenir() + (stats.rdvAvenir() > 1 ? " rendez-vous" : " rendez-vous"));
+                kpiRdvDetail.setText(stats.prochainRdvDetail());
+                kpiVaccinValeur.setText(stats.totalVaccins() + (stats.totalVaccins() > 1 ? " vaccins" : " vaccin"));
+                kpiVaccinDetail.setText(stats.rappelsVaccins() > 0
+                        ? stats.rappelsVaccins() + " rappel(s) prévu(s)"
+                        : "Carnet à jour");
+                kpiFactureValeur.setText(String.format(Locale.FRANCE, "%,d FCFA", stats.montantFacturesAPayer())
+                        .replace('\u00A0', ' ').replace('\u202F', ' '));
+                kpiFactureDetail.setText(stats.nbFacturesAPayer() + " facture(s) à payer");
+
+                liste.addAll(patientDAO.listerRdvDashboard(idFamille));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
         rdvTable.setItems(liste);
-        paginationInfoLabel.setText("Affichage de 1 à " + liste.size() + " sur " + liste.size() + " éléments");
+        paginationInfoLabel.setText(liste.isEmpty()
+                ? "Aucun rendez-vous enregistré"
+                : "Affichage de 1 à " + liste.size() + " sur " + liste.size() + " éléments");
     }
 
     private void afficherDetailsRendezVous(RendezVousItem rdv) {

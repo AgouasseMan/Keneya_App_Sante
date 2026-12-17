@@ -51,6 +51,10 @@
                 <Label styleClass="sous-titre" text="Factures médicales du foyer" />
                 <Region HBox.hgrow="ALWAYS" />
 
+                <TextField fx:id="searchFactureField" prefHeight="36.0" prefWidth="220.0"
+                           promptText="Rechercher (n°, membre, praticien, prestation)..."
+                           styleClass="champ-texte" />
+
                 <ComboBox fx:id="membreFilterCombo" prefHeight="36.0" prefWidth="175.0"
                           style="-fx-background-color: #FFFFFF; -fx-border-color: #CBD5E1; -fx-border-radius: 6px; -fx-background-radius: 6px;" />
 
