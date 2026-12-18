@@ -5,6 +5,9 @@ import com.bigfive.keneya.dao.MedecinDAO;
 import com.bigfive.keneya.dao.PatientDAO;
 import com.bigfive.keneya.util.NotificationItem;
 import com.bigfive.keneya.util.SessionManager;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Bounds;
@@ -23,6 +26,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.net.URL;
 import java.util.ArrayList;
@@ -53,6 +57,11 @@ public class MainLayoutController {
     private final PatientDAO patientDAO = new PatientDAO();
     private String espaceLabel = "Espace Famille";
     private String currentRole = "PATIENT";
+    private String currentFxmlPath = "/fxml/patient_dashboard.fxml";
+    private String currentPageTitle = "Tableau de bord";
+    private int currentMenuIndex = 0;
+    private int dernierNbNotifications = -1;
+    private Timeline syncTimeline;
     private boolean notificationsLues = false;
     private Popup activePopup;
 
@@ -65,6 +74,27 @@ public class MainLayoutController {
         instance = this;
         if (SessionManager.estConnecte()) {
             setRole(SessionManager.getRole());
+        }
+        demarrerSynchronisationPeriodique();
+    }
+
+    private void demarrerSynchronisationPeriodique() {
+        if (syncTimeline != null) {
+            syncTimeline.stop();
+        }
+        syncTimeline = new Timeline(new KeyFrame(Duration.seconds(8), e -> {
+            if (SessionManager.estConnecte()) {
+                actualiserBadgeNotificationsAsync();
+            }
+        }));
+        syncTimeline.setCycleCount(Timeline.INDEFINITE);
+        syncTimeline.play();
+    }
+
+    @FXML
+    private void handleActualiserVue() {
+        if (currentFxmlPath != null) {
+            chargerVue(currentFxmlPath, currentPageTitle, currentMenuIndex);
         }
     }
 
@@ -118,11 +148,25 @@ public class MainLayoutController {
     }
 
     private void actualiserBadgeNotifications() {
-        List<NotificationItem> notifs = chargerNotificationsBd();
-        boolean visible = !notificationsLues && !notifs.isEmpty();
-        notifBadgeLabel.setText(String.valueOf(notifs.size()));
-        notifBadgeLabel.setVisible(visible);
-        notifBadgeLabel.setManaged(visible);
+        actualiserBadgeNotificationsAsync();
+    }
+
+    private void actualiserBadgeNotificationsAsync() {
+        Thread t = new Thread(() -> {
+            List<NotificationItem> notifs = chargerNotificationsBd();
+            Platform.runLater(() -> {
+                if (dernierNbNotifications >= 0 && notifs.size() > dernierNbNotifications) {
+                    notificationsLues = false;
+                }
+                dernierNbNotifications = notifs.size();
+                boolean visible = !notificationsLues && !notifs.isEmpty();
+                notifBadgeLabel.setText(String.valueOf(notifs.size()));
+                notifBadgeLabel.setVisible(visible);
+                notifBadgeLabel.setManaged(visible);
+            });
+        }, "keneya-notif-sync");
+        t.setDaemon(true);
+        t.start();
     }
 
     public void mettreAJourNomUtilisateur(String nouveauNom) {
@@ -211,6 +255,9 @@ public class MainLayoutController {
 
     public void chargerVue(String fxmlPath, String titre, int activeIndex) {
         fermerPopupActif();
+        this.currentFxmlPath = fxmlPath;
+        this.currentPageTitle = titre;
+        this.currentMenuIndex = activeIndex;
         pageTitleLabel.setText(titre);
         breadcrumbLabel.setText(espaceLabel + " / " + titre);
 
@@ -473,6 +520,9 @@ public class MainLayoutController {
 
     @FXML
     private void handleDeconnexion() {
+        if (syncTimeline != null) {
+            syncTimeline.stop();
+        }
         fermerPopupActif();
         SessionManager.fermerSession();
         try {

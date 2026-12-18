@@ -538,7 +538,7 @@ public class MedecinDAO {
             }
             return idRdv;
         }
-        int nouveauIdRdv = planifierRendezVous(idMedecin, idMembre, LocalDate.now(), LocalTime.now().withSecond(0).withNano(0), "Ordonnance médicale");
+        int nouveauIdRdv = planifierRendezVous(idMedecin, idMembre, LocalDate.now(), LocalTime.now().withNano(0), "Ordonnance médicale");
         cloturerRendezVous(nouveauIdRdv, "Ordonnance médicale", texteOrdonnance, 15000.0);
         return nouveauIdRdv;
     }

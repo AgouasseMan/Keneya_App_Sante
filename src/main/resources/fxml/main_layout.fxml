@@ -69,6 +69,11 @@
 
                     <Region HBox.hgrow="ALWAYS" />
 
+                    <!-- Bouton Actualiser les données depuis la BD -->
+                    <Button fx:id="btnActualiser" onAction="#handleActualiserVue"
+                            style="-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-text-fill: #334155; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 7px 12px; -fx-cursor: hand;"
+                            text="Actualiser" />
+
                     <!-- Bouton Notifications cliquable -->
                     <StackPane fx:id="notifButton" onMouseClicked="#handleNotifications" style="-fx-cursor: hand;">
                         <StackPane maxHeight="36.0" maxWidth="36.0" minHeight="36.0" minWidth="36.0"

@@ -359,7 +359,7 @@ public class PatientDAO {
                       AND r.statut = 'TERMINE'
                       AND NULLIF(TRIM(r.notes_medicales), '') IS NOT NULL
                     ORDER BY c.date_creneau DESC, r.id_rdv DESC
-                    LIMIT 2
+                    LIMIT 4
                     """.formatted(condMf);
             try (PreparedStatement ps = conn.prepareStatement(sqlOrd)) {
                 ps.setInt(1, idCible);
@@ -912,14 +912,21 @@ public class PatientDAO {
             ps.setInt(1, cibleId(idFamille, idMembre));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    String titre = rs.getString("titre");
                     String contenu = rs.getString("contenu");
-                    String type = (contenu != null && contenu.toLowerCase().contains("bilan"))
+                    String cLow = (contenu == null ? "" : contenu).toLowerCase();
+                    String tLow = (titre == null ? "" : titre).toLowerCase();
+                    String type = cLow.contains("bilan")
                             ? "Bilan sanguin"
-                            : (contenu != null && contenu.toLowerCase().contains("mg") ? "Ordonnance" : "Compte-rendu");
+                            : ((tLow.contains("ordonnance") || cLow.contains("mg") || cLow.contains("ml")
+                                    || cLow.contains("sirop") || cLow.contains("comprim")
+                                    || cLow.contains("recommandations"))
+                                ? "Ordonnance"
+                                : "Compte-rendu");
                     list.add(new DocumentMedicalItem(
                             rs.getDate("date_creneau").toLocalDate().format(DATE_FR),
                             rs.getString("membre"),
-                            rs.getString("titre"),
+                            titre,
                             type,
                             rs.getString("medecin"),
                             contenu

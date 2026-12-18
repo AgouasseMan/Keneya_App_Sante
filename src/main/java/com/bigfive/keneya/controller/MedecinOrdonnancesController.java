@@ -90,6 +90,8 @@ public class MedecinOrdonnancesController {
         actualiserApercu();
     }
 
+    private static final String OPTION_NOUVELLE_ORDONNANCE = "Nouvelle ordonnance (aujourd'hui)";
+
     private void chargerConsultationsPatient() {
         consultationsIds.clear();
         String patientNom = patientCombo.getValue();
@@ -103,13 +105,11 @@ public class MedecinOrdonnancesController {
                 e.printStackTrace();
             }
         }
-        if (consultationsIds.isEmpty()) {
-            consultationCombo.setItems(FXCollections.observableArrayList("Consultation du jour"));
-            consultationCombo.setValue("Consultation du jour");
-        } else {
-            consultationCombo.setItems(FXCollections.observableArrayList(consultationsIds.keySet()));
-            consultationCombo.setValue(consultationCombo.getItems().get(0));
-        }
+        List<String> options = new ArrayList<>();
+        options.add(OPTION_NOUVELLE_ORDONNANCE);
+        options.addAll(consultationsIds.keySet());
+        consultationCombo.setItems(FXCollections.observableArrayList(options));
+        consultationCombo.setValue(OPTION_NOUVELLE_ORDONNANCE);
     }
 
     @FXML
