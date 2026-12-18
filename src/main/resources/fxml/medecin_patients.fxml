@@ -43,13 +43,14 @@
                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
                 </columnResizePolicy>
                 <columns>
-                    <TableColumn fx:id="colNom" prefWidth="150.0" text="Patient" />
-                    <TableColumn fx:id="colAgeSexe" prefWidth="105.0" text="Âge · Sexe" />
-                    <TableColumn fx:id="colGroupe" prefWidth="95.0" text="Groupe" />
-                    <TableColumn fx:id="colTelephone" prefWidth="140.0" text="Téléphone" />
-                    <TableColumn fx:id="colDerniereVisite" prefWidth="115.0" text="Dernière visite" />
-                    <TableColumn fx:id="colStatut" prefWidth="100.0" text="Suivi" />
-                    <TableColumn fx:id="colActions" minWidth="155.0" prefWidth="165.0" text="Actions" />
+                    <TableColumn fx:id="colNom" prefWidth="140.0" text="Patient" />
+                    <TableColumn fx:id="colFamille" prefWidth="130.0" text="Famille" />
+                    <TableColumn fx:id="colAgeSexe" prefWidth="95.0" text="Âge · Sexe" />
+                    <TableColumn fx:id="colGroupe" prefWidth="75.0" text="Groupe" />
+                    <TableColumn fx:id="colTelephone" prefWidth="125.0" text="Téléphone" />
+                    <TableColumn fx:id="colDerniereVisite" prefWidth="105.0" text="Dernière visite" />
+                    <TableColumn fx:id="colStatut" prefWidth="95.0" text="Suivi" />
+                    <TableColumn fx:id="colActions" minWidth="145.0" prefWidth="150.0" text="Actions" />
                 </columns>
             </TableView>
 

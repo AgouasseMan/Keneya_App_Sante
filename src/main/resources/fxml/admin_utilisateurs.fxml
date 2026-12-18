@@ -43,12 +43,13 @@
                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
                 </columnResizePolicy>
                 <columns>
-                    <TableColumn fx:id="colNom" prefWidth="145.0" text="Nom" />
-                    <TableColumn fx:id="colRole" prefWidth="115.0" text="Rôle" />
-                    <TableColumn fx:id="colEmail" prefWidth="175.0" text="E-mail" />
-                    <TableColumn fx:id="colActivite" prefWidth="115.0" text="Dernière activité" />
-                    <TableColumn fx:id="colStatut" prefWidth="90.0" text="Statut" />
-                    <TableColumn fx:id="colActions" minWidth="260.0" prefWidth="270.0" text="Actions" />
+                    <TableColumn fx:id="colNom" prefWidth="140.0" text="Nom" />
+                    <TableColumn fx:id="colRole" prefWidth="95.0" text="Rôle" />
+                    <TableColumn fx:id="colMedecinReferent" prefWidth="170.0" text="Référent / Patientèle" />
+                    <TableColumn fx:id="colEmail" prefWidth="165.0" text="E-mail" />
+                    <TableColumn fx:id="colActivite" prefWidth="105.0" text="Dernière activité" />
+                    <TableColumn fx:id="colStatut" prefWidth="80.0" text="Statut" />
+                    <TableColumn fx:id="colActions" minWidth="250.0" prefWidth="255.0" text="Actions" />
                 </columns>
             </TableView>
 

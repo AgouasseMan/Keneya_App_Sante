@@ -12,9 +12,11 @@ public class MedecinProfilController {
 
     private final MedecinDAO medecinDAO = new MedecinDAO();
 
+    @FXML private Label bandeauCliniqueLabel;
     @FXML private Label avatarInitialesLabel;
     @FXML private Label titreNomLabel;
     @FXML private Label sousTitreSpecLabel;
+    @FXML private Label feedbackLabel;
 
     @FXML private TextField nomField;
     @FXML private TextField ordreField;
@@ -28,6 +30,7 @@ public class MedecinProfilController {
         try {
             ProfilMedecin pm = medecinDAO.chargerProfilMedecin(SessionManager.getIdMedecin());
             if (pm != null) {
+                bandeauCliniqueLabel.setText(pm.clinique() + " — " + pm.specialite());
                 titreNomLabel.setText(pm.nomComplet());
                 sousTitreSpecLabel.setText(pm.specialite() + " · Compte vérifié");
                 nomField.setText(pm.nomComplet());
@@ -73,9 +76,14 @@ public class MedecinProfilController {
                         SessionManager.getRole(),
                         spec + " · " + clin
                 );
+                bandeauCliniqueLabel.setText(clin + " — " + spec);
                 titreNomLabel.setText(nomFinal);
                 sousTitreSpecLabel.setText(spec + " · Compte vérifié");
                 mettreAJourInitiales(nomFinal);
+                if (feedbackLabel != null) {
+                    feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    feedbackLabel.setText("✓ Profil enregistré en base");
+                }
                 if (MainLayoutController.getInstance() != null) {
                     MainLayoutController.getInstance().mettreAJourNomUtilisateur(nomFinal);
                 }

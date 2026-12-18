@@ -23,7 +23,7 @@
                 </StackPane>
                 <VBox spacing="2.0">
                     <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Demandes en attente" />
-                    <Label fx:id="kpiAttenteLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="3 dossiers" />
+                    <Label fx:id="kpiAttenteLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0 dossier" />
                     <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Vérification Ordre requise" />
                 </VBox>
             </HBox>
@@ -37,7 +37,7 @@
                 </StackPane>
                 <VBox spacing="2.0">
                     <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Médecins validés" />
-                    <Label fx:id="kpiValidesLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="86 praticiens" />
+                    <Label fx:id="kpiValidesLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0 praticien" />
                     <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Comptes actifs sur KENEYA" />
                 </VBox>
             </HBox>

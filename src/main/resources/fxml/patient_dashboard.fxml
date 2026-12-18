@@ -25,16 +25,16 @@
                 </StackPane>
                 <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                     <HBox alignment="CENTER_LEFT">
-                        <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Prochain rendez-vous" />
+                        <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Rendez-vous à venir" />
                         <Region HBox.hgrow="ALWAYS" />
-                        <Label styleClass="badge-valide" text="Confirmé" />
+                        <Label fx:id="kpiRdvBadge" styleClass="badge-valide" text="—" />
                     </HBox>
-                    <Label fx:id="kpiRdvValeur" style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Demain à 09h30" />
-                    <Label fx:id="kpiRdvDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Dr. Yao Kouassi · PISAM Cocody" />
+                    <Label fx:id="kpiRdvValeur" style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0 rendez-vous" />
+                    <Label fx:id="kpiRdvDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Aucun rendez-vous prévu" />
                 </VBox>
             </HBox>
 
-            <!-- Carte 2 : Prochain rappel vaccinal -->
+            <!-- Carte 2 : Vaccinations -->
             <HBox alignment="TOP_LEFT" spacing="14.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
                 <padding><Insets bottom="18.0" left="18.0" right="18.0" top="18.0" /></padding>
                 <StackPane maxHeight="42.0" maxWidth="42.0" minHeight="42.0" minWidth="42.0"
@@ -44,12 +44,12 @@
                 </StackPane>
                 <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                     <HBox alignment="CENTER_LEFT">
-                        <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Prochain rappel vaccinal" />
+                        <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Carnet vaccinal" />
                         <Region HBox.hgrow="ALWAYS" />
-                        <Label styleClass="badge-attente" text="À venir" />
+                        <Label fx:id="kpiVaccinBadge" styleClass="badge-attente" text="—" />
                     </HBox>
-                    <Label fx:id="kpiVaccinValeur" style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Aya Koné · ROR" />
-                    <Label fx:id="kpiVaccinDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Échéance dans 5 jours" />
+                    <Label fx:id="kpiVaccinValeur" style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0 vaccin" />
+                    <Label fx:id="kpiVaccinDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Carnet à jour" />
                 </VBox>
             </HBox>
 
@@ -65,10 +65,10 @@
                     <HBox alignment="CENTER_LEFT">
                         <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Factures en attente" />
                         <Region HBox.hgrow="ALWAYS" />
-                        <Label styleClass="badge-refuse" text="À payer" />
+                        <Label fx:id="kpiFactureBadge" styleClass="badge-refuse" text="—" />
                     </HBox>
-                    <Label fx:id="kpiFactureValeur" style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="15 000 FCFA" />
-                    <Label fx:id="kpiFactureDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="1 facture à régler" />
+                    <Label fx:id="kpiFactureValeur" style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0 FCFA" />
+                    <Label fx:id="kpiFactureDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="0 facture à payer" />
                 </VBox>
             </HBox>
 
@@ -101,13 +101,9 @@
             </TableView>
 
             <HBox alignment="CENTER_LEFT">
-                <Label fx:id="paginationInfoLabel" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="Affichage de 1 à 2 sur 2 éléments" />
+                <Label fx:id="paginationInfoLabel" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="" />
                 <Region HBox.hgrow="ALWAYS" />
-                <HBox spacing="4.0">
-                    <Button styleClass="bouton-secondaire" text="‹" />
-                    <Button styleClass="bouton-primaire" text="1" />
-                    <Button styleClass="bouton-secondaire" text="›" />
-                </HBox>
+                <HBox fx:id="paginationButtonsBox" spacing="4.0" />
             </HBox>
         </VBox>
 
@@ -125,7 +121,7 @@
                 </StackPane>
                 <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                     <Label style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #1E293B;" text="Gérer ma famille" />
-                    <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="4 membres enregistrés" />
+                    <Label fx:id="carteFamilleDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="0 membre enregistré" />
                 </VBox>
                 <Label style="-fx-text-fill: #94A3B8; -fx-font-size: 18px;" text="›" />
             </HBox>
@@ -141,7 +137,7 @@
                 </StackPane>
                 <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                     <Label style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #1E293B;" text="Carnets de vaccination" />
-                    <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="1 rappel à venir" />
+                    <Label fx:id="carteVaccinDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="0 rappel à venir" />
                 </VBox>
                 <Label style="-fx-text-fill: #94A3B8; -fx-font-size: 18px;" text="›" />
             </HBox>
@@ -157,7 +153,7 @@
                 </StackPane>
                 <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                     <Label style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #1E293B;" text="Mes documents" />
-                    <Label style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="12 documents archivés" />
+                    <Label fx:id="carteDocumentsDetail" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" text="0 document archivé" />
                 </VBox>
                 <Label style="-fx-text-fill: #94A3B8; -fx-font-size: 18px;" text="›" />
             </HBox>

@@ -6,6 +6,7 @@ import com.bigfive.keneya.controller.MedecinDashboardController.ConsultationJour
 import com.bigfive.keneya.controller.MedecinFacturationController.FactureMedecinItem;
 import com.bigfive.keneya.controller.MedecinPatientsController.PatientMedecinItem;
 import com.bigfive.keneya.controller.MedecinPlanningController.RdvPlanningItem;
+import com.bigfive.keneya.util.NotificationItem;
 
 import java.math.BigDecimal;
 import java.sql.*;
@@ -40,6 +41,11 @@ public class MedecinDAO {
     public record ProfilMedecin(int idMedecin, int idUser, String nomComplet, String numeroOrdre,
                                 String specialite, String clinique, String ville,
                                 String email, String telephone) {
+    }
+
+    public record MedecinDashboardStats(int rdvAujourdhui, String clinique,
+                                        int rdvConfirmes, String prochainPatient,
+                                        int nbPatientsSuivis, int consultationsTerminees) {
     }
 
     // -------------------------------------------------------------------------
@@ -130,7 +136,7 @@ public class MedecinDAO {
             while (rs.next()) {
                 list.add(new PatientChoix(
                         rs.getInt("id_membre"),
-                        rs.getInt("id_famille"),
+                        rs.getObject("id_famille") != null ? rs.getInt("id_famille") : 0,
                         rs.getString("nom_complet")
                 ));
             }
@@ -141,6 +147,126 @@ public class MedecinDAO {
     // -------------------------------------------------------------------------
     // DASHBOARD MEDECIN
     // -------------------------------------------------------------------------
+
+    public MedecinDashboardStats chargerDashboardStats(int idMedecin) throws SQLException {
+        int rdvAujourdhui = 0;
+        String clinique = "—";
+        int rdvConfirmes = 0;
+        String prochainPatient = "Aucun patient en attente";
+        int nbPatientsSuivis = 0;
+        int consultationsTerminees = 0;
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT clinique FROM medecins WHERE id_medecin = ?")) {
+                ps.setInt(1, idMedecin);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getString(1) != null && !rs.getString(1).isBlank()) {
+                        clinique = rs.getString(1);
+                    }
+                }
+            }
+
+            String sqlRdv = """
+                    SELECT COUNT(*) FILTER (WHERE r.statut IN ('CONFIRME', 'TERMINE') AND c.date_creneau = CURRENT_DATE) AS rdv_auj,
+                           COUNT(*) FILTER (WHERE r.statut = 'CONFIRME') AS rdv_confirmes,
+                           COUNT(*) FILTER (WHERE r.statut = 'TERMINE') AS rdv_termines
+                    FROM rendez_vous r
+                    JOIN creneaux c ON r.id_creneau = c.id_creneau
+                    WHERE c.id_medecin = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(sqlRdv)) {
+                ps.setInt(1, idMedecin);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        rdvAujourdhui = rs.getInt("rdv_auj");
+                        rdvConfirmes = rs.getInt("rdv_confirmes");
+                        consultationsTerminees = rs.getInt("rdv_termines");
+                    }
+                }
+            }
+
+            String sqlProchain = """
+                    SELECT (mf.prenom || ' ' || mf.nom) AS patient, c.date_creneau, c.heure_debut
+                    FROM rendez_vous r
+                    JOIN creneaux c ON r.id_creneau = c.id_creneau
+                    JOIN membres_famille mf ON r.id_membre = mf.id_membre
+                    WHERE c.id_medecin = ? AND r.statut = 'CONFIRME'
+                    ORDER BY c.date_creneau ASC, c.heure_debut ASC
+                    LIMIT 1
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(sqlProchain)) {
+                ps.setInt(1, idMedecin);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        LocalDate d = rs.getDate("date_creneau").toLocalDate();
+                        LocalTime h = rs.getTime("heure_debut").toLocalTime();
+                        prochainPatient = "Prochain : " + rs.getString("patient") + " (" + d.format(DATE_FR) + " · " + h.format(HEURE_FR) + ")";
+                    }
+                }
+            }
+
+            String sqlPat = """
+                    SELECT COUNT(DISTINCT mf.id_membre) AS nb
+                    FROM membres_famille mf
+                    LEFT JOIN familles f ON mf.id_famille = f.id_famille
+                    WHERE mf.id_medecin_referent = ?
+                       OR f.id_medecin_referent = ?
+                       OR EXISTS (
+                           SELECT 1
+                           FROM rendez_vous r
+                           JOIN creneaux c ON r.id_creneau = c.id_creneau
+                           WHERE r.id_membre = mf.id_membre AND c.id_medecin = ?
+                       )
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(sqlPat)) {
+                ps.setInt(1, idMedecin);
+                ps.setInt(2, idMedecin);
+                ps.setInt(3, idMedecin);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        nbPatientsSuivis = rs.getInt("nb");
+                    }
+                }
+            }
+        }
+        return new MedecinDashboardStats(rdvAujourdhui, clinique, rdvConfirmes, prochainPatient, nbPatientsSuivis, consultationsTerminees);
+    }
+
+    public List<NotificationItem> listerNotificationsMedecin(int idMedecin) throws SQLException {
+        List<NotificationItem> notifs = new ArrayList<>();
+        String sql = """
+                SELECT (mf.prenom || ' ' || mf.nom) AS patient,
+                       r.motif,
+                       c.date_creneau,
+                       c.heure_debut
+                FROM rendez_vous r
+                JOIN creneaux c ON r.id_creneau = c.id_creneau
+                JOIN membres_famille mf ON r.id_membre = mf.id_membre
+                WHERE c.id_medecin = ? AND r.statut = 'CONFIRME'
+                ORDER BY c.date_creneau ASC, c.heure_debut ASC
+                LIMIT 5
+                """;
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idMedecin);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String dateTxt = rs.getDate("date_creneau").toLocalDate().format(DATE_FR)
+                            + " à " + rs.getTime("heure_debut").toLocalTime().format(HEURE_FR);
+                    notifs.add(new NotificationItem(
+                            "#2563EB",
+                            "Consultation confirmée",
+                            rs.getString("patient") + " · " + rs.getString("motif"),
+                            dateTxt,
+                            "/fxml/medecin_planning.fxml",
+                            "Mon Planning",
+                            1
+                    ));
+                }
+            }
+        }
+        return notifs;
+    }
 
     public List<ConsultationJourItem> listerConsultationsDashboard(int idMedecin) throws SQLException {
         String sql = """
@@ -157,7 +283,6 @@ public class MedecinDAO {
                   AND r.statut IN ('CONFIRME', 'TERMINE')
                 ORDER BY CASE WHEN r.statut = 'CONFIRME' THEN 0 ELSE 1 END,
                          c.date_creneau ASC, c.heure_debut ASC
-                LIMIT 8
                 """;
         List<ConsultationJourItem> list = new ArrayList<>();
         try (Connection conn = DatabaseConnection.getConnection();
@@ -297,7 +422,7 @@ public class MedecinDAO {
                        c.date_creneau,
                        (mf.prenom || ' ' || mf.nom) AS patient,
                        COALESCE(NULLIF(r.diagnostic, ''), r.motif) AS diagnostic,
-                       COALESCE(NULLIF(r.notes_medicales, ''), 'Conseils médicaux généraux') AS notes
+                       COALESCE(NULLIF(r.notes_medicales, ''), '') AS notes
                 FROM rendez_vous r
                 JOIN creneaux c ON r.id_creneau = c.id_creneau
                 JOIN membres_famille mf ON r.id_membre = mf.id_membre
@@ -313,11 +438,11 @@ public class MedecinDAO {
                 while (rs.next()) {
                     LocalDate date = rs.getDate("date_creneau").toLocalDate();
                     String notes = rs.getString("notes");
-                    String prescription = notes;
+                    String prescription = (notes == null || notes.isBlank()) ? "—" : notes;
                     String controle = "—";
-                    String constantes = "Examen clinique standard";
+                    String constantes = "—";
 
-                    if (notes.contains(" | Constantes : ")) {
+                    if (notes != null && notes.contains(" | Constantes : ")) {
                         String[] splitC = notes.split(" \\| Constantes : ", 2);
                         prescription = splitC[0];
                         constantes = splitC[1];
@@ -391,6 +516,16 @@ public class MedecinDAO {
         }
     }
 
+    public int sauvegarderOuCreerOrdonnance(int idMedecin, int idMembre, Integer idRdv, String texteOrdonnance) throws SQLException {
+        if (idRdv != null && idRdv > 0) {
+            sauvegarderOrdonnance(idRdv, texteOrdonnance);
+            return idRdv;
+        }
+        int nouveauIdRdv = planifierRendezVous(idMedecin, idMembre, LocalDate.now(), LocalTime.now().withSecond(0).withNano(0), "Ordonnance médicale");
+        cloturerRendezVous(nouveauIdRdv, "Ordonnance médicale", texteOrdonnance, 15000.0);
+        return nouveauIdRdv;
+    }
+
     // -------------------------------------------------------------------------
     // PATIENTS SUIVIS
     // -------------------------------------------------------------------------
@@ -403,8 +538,8 @@ public class MedecinDAO {
                        mf.date_naissance,
                        mf.sexe,
                        COALESCE(mf.groupe_sanguin, 'O+') AS groupe_sanguin,
-                       u.telephone,
-                       f.nom_famille,
+                       COALESCE(u.telephone, '+225 00 00 00 00 00') AS telephone,
+                       COALESCE(f.nom_famille, 'Patient individuel') AS nom_famille,
                        COALESCE(mf.allergies, 'Aucune') AS allergies,
                        COALESCE(mf.antecedents, 'RAS') AS antecedents,
                        (
@@ -414,9 +549,10 @@ public class MedecinDAO {
                            WHERE r.id_membre = mf.id_membre AND c.id_medecin = ?
                        ) AS derniere_visite
                 FROM membres_famille mf
-                JOIN familles f ON mf.id_famille = f.id_famille
-                JOIN utilisateurs u ON f.id_chef_famille = u.id_user
-                WHERE f.id_medecin_referent = ?
+                LEFT JOIN familles f ON mf.id_famille = f.id_famille
+                LEFT JOIN utilisateurs u ON COALESCE(mf.id_user, f.id_chef_famille) = u.id_user
+                WHERE mf.id_medecin_referent = ?
+                   OR f.id_medecin_referent = ?
                    OR EXISTS (
                        SELECT 1
                        FROM rendez_vous r
@@ -431,6 +567,7 @@ public class MedecinDAO {
             ps.setInt(1, idMedecin);
             ps.setInt(2, idMedecin);
             ps.setInt(3, idMedecin);
+            ps.setInt(4, idMedecin);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     LocalDate dn = rs.getDate("date_naissance").toLocalDate();
@@ -499,49 +636,42 @@ public class MedecinDAO {
         String obs = (notes == null || notes.isBlank()) ? "RAS" : notes.trim();
         String emailGen = (prenom + "." + nom + "." + System.currentTimeMillis() + "@keneya.ci")
                 .toLowerCase().replaceAll("[^a-z0-9.@]", "");
+        String baseMdp = nom.replaceAll("[^A-Za-z]", "").toUpperCase();
+        if (baseMdp.isEmpty()) baseMdp = "PATIENT";
+        String mdpGen = baseMdp + "_" + (1000 + new java.security.SecureRandom().nextInt(9000));
 
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
                 int idUser;
                 try (PreparedStatement psU = conn.prepareStatement(
-                        "INSERT INTO utilisateurs (nom, prenom, email, telephone, mot_de_passe, role, statut) VALUES (?, ?, ?, ?, 'Passer123!', 'PATIENT', 'ACTIF') RETURNING id_user")) {
+                        "INSERT INTO utilisateurs (nom, prenom, email, telephone, mot_de_passe, role, statut) VALUES (?, ?, ?, ?, ?, 'PATIENT', 'ACTIF') RETURNING id_user")) {
                     psU.setString(1, nom);
                     psU.setString(2, prenom);
                     psU.setString(3, emailGen);
                     psU.setString(4, tel);
+                    psU.setString(5, mdpGen);
                     try (ResultSet rsU = psU.executeQuery()) {
                         rsU.next();
                         idUser = rsU.getInt(1);
                     }
                 }
 
-                int idFamille;
-                try (PreparedStatement psF = conn.prepareStatement(
-                        "INSERT INTO familles (nom_famille, id_chef_famille, id_medecin_referent) VALUES (?, ?, ?) RETURNING id_famille")) {
-                    psF.setString(1, "Famille " + nom);
-                    psF.setInt(2, idUser);
-                    if (idMedecin > 0) psF.setInt(3, idMedecin);
-                    else psF.setNull(3, Types.INTEGER);
-                    try (ResultSet rsF = psF.executeQuery()) {
-                        rsF.next();
-                        idFamille = rsF.getInt(1);
-                    }
-                }
-
-                try (CallableStatement cs = conn.prepareCall("CALL sp_ajouter_membre_famille(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-                    cs.setInt(1, idFamille);
-                    cs.setString(2, nom);
-                    cs.setString(3, prenom);
-                    cs.setDate(4, Date.valueOf(dateNaissance));
-                    cs.setString(5, sexe);
-                    cs.setString(6, groupe);
-                    cs.setString(7, "Chef de famille");
-                    cs.setString(8, "Aucune");
-                    cs.setString(9, obs);
-                    cs.registerOutParameter(10, Types.INTEGER);
-                    cs.setNull(10, Types.INTEGER);
-                    cs.execute();
+                String sqlMembre = """
+                        INSERT INTO membres_famille (id_famille, id_user, id_medecin_referent, nom, prenom, date_naissance, sexe, groupe_sanguin, lien_parente, allergies, antecedents)
+                        VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 'Patient individuel', 'Aucune', ?)
+                        """;
+                try (PreparedStatement psM = conn.prepareStatement(sqlMembre)) {
+                    psM.setInt(1, idUser);
+                    if (idMedecin > 0) psM.setInt(2, idMedecin);
+                    else psM.setNull(2, Types.INTEGER);
+                    psM.setString(3, nom);
+                    psM.setString(4, prenom);
+                    psM.setDate(5, Date.valueOf(dateNaissance));
+                    psM.setString(6, sexe);
+                    psM.setString(7, groupe);
+                    psM.setString(8, obs);
+                    psM.executeUpdate();
                 }
 
                 conn.commit();

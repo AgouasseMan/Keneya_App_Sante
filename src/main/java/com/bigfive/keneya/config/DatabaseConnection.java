@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Properties;
 
 /**
@@ -19,6 +20,7 @@ public final class DatabaseConnection {
     private static final String url;
     private static final String user;
     private static final String password;
+    private static volatile boolean extensionsVerifiees = false;
 
     static {
         Properties props = new Properties();
@@ -49,22 +51,114 @@ public final class DatabaseConnection {
         return fallback;
     }
 
+    public static String getUrl() {
+        return url;
+    }
+
+    public static String getUser() {
+        return user;
+    }
+
     /**
      * Ouvre une nouvelle connexion JDBC vers PostgreSQL.
      */
     public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(url, user, password);
+        Connection conn = DriverManager.getConnection(url, user, password);
+        if (!extensionsVerifiees) {
+            synchronized (DatabaseConnection.class) {
+                if (!extensionsVerifiees) {
+                    assurerTablesExtensions(conn);
+                    extensionsVerifiees = true;
+                }
+            }
+        }
+        return conn;
+    }
+
+    /**
+     * Crée uniquement les tables complémentaires (sans aucune insertion factice) si elles n'existent pas encore.
+     */
+    private static void assurerTablesExtensions(Connection conn) {
+        String[] ddls = {
+                """
+                CREATE TABLE IF NOT EXISTS specialites (
+                    id_specialite SERIAL PRIMARY KEY,
+                    nom VARCHAR(100) NOT NULL UNIQUE,
+                    description TEXT NOT NULL DEFAULT '',
+                    statut VARCHAR(20) NOT NULL DEFAULT 'Actif' CHECK (statut IN ('Actif', 'Inactif'))
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS cliniques (
+                    id_clinique SERIAL PRIMARY KEY,
+                    nom VARCHAR(150) NOT NULL UNIQUE,
+                    ville VARCHAR(100) NOT NULL DEFAULT 'Abidjan',
+                    commune VARCHAR(100) NOT NULL DEFAULT 'Cocody',
+                    adresse VARCHAR(200) NOT NULL DEFAULT '',
+                    telephone VARCHAR(40) NOT NULL DEFAULT '',
+                    statut VARCHAR(20) NOT NULL DEFAULT 'Actif' CHECK (statut IN ('Actif', 'Inactif'))
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS parametres_plateforme (
+                    cle VARCHAR(100) PRIMARY KEY,
+                    valeur TEXT NOT NULL
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS sauvegardes_historique (
+                    id_sauvegarde SERIAL PRIMARY KEY,
+                    date_sauvegarde VARCHAR(50) NOT NULL,
+                    type_sauvegarde VARCHAR(40) NOT NULL,
+                    duree VARCHAR(30) NOT NULL,
+                    taille VARCHAR(30) NOT NULL,
+                    etat VARCHAR(30) NOT NULL DEFAULT 'Validé'
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS documents_medicaux (
+                    id_document SERIAL PRIMARY KEY,
+                    id_famille INT REFERENCES familles(id_famille) ON DELETE CASCADE,
+                    id_membre INT NOT NULL REFERENCES membres_famille(id_membre) ON DELETE CASCADE,
+                    nom_document VARCHAR(200) NOT NULL,
+                    type_document VARCHAR(60) NOT NULL,
+                    date_ajout DATE NOT NULL DEFAULT CURRENT_DATE,
+                    auteur VARCHAR(150) NOT NULL,
+                    contenu_apercu TEXT NOT NULL DEFAULT '',
+                    chemin_local TEXT
+                )
+                """
+        };
+        try (Statement st = conn.createStatement()) {
+            for (String ddl : ddls) {
+                try {
+                    st.execute(ddl);
+                } catch (SQLException ignored) {
+                    // Ne bloque pas si certaines tables de base ne sont pas encore créées
+                }
+            }
+        } catch (SQLException ignored) {
+        }
     }
 
     /**
      * Vérifie rapidement que la base de données est joignable et authentifiable.
      */
     public static boolean testerConnexion() {
-        try (Connection conn = getConnection()) {
-            return conn != null && conn.isValid(3);
+        return testerConnexionDetail() == null;
+    }
+
+    /**
+     * Retourne null si la connexion PostgreSQL fonctionne, sinon le message d'erreur détaillé.
+     */
+    public static String testerConnexionDetail() {
+        try (Connection conn = DriverManager.getConnection(url, user, password)) {
+            if (conn != null && conn.isValid(3)) {
+                return null;
+            }
+            return "Connexion PostgreSQL invalide (" + url + ").";
         } catch (SQLException e) {
-            System.err.println("Erreur de connexion PostgreSQL (" + url + ") : " + e.getMessage());
-            return false;
+            return "Connexion PostgreSQL impossible (" + url + ", utilisateur : " + user + ") : " + e.getMessage();
         }
     }
 }

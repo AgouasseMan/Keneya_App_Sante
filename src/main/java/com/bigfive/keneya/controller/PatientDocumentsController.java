@@ -2,6 +2,7 @@ package com.bigfive.keneya.controller;
 
 import com.bigfive.keneya.dao.PatientDAO;
 import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
+import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -28,6 +29,7 @@ import javafx.stage.Window;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -52,6 +54,7 @@ public class PatientDocumentsController {
     @FXML private TableColumn<DocumentItem, String> colAuteur;
     @FXML private TableColumn<DocumentItem, String> colActions;
     @FXML private Label paginationInfoLabel;
+    @FXML private HBox paginationButtonsBox;
 
     private final PatientDAO patientDAO = new PatientDAO();
     private final ObservableList<DocumentItem> tousLesDocuments = FXCollections.observableArrayList();
@@ -61,8 +64,8 @@ public class PatientDocumentsController {
     public void initialize() {
         ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+            if (SessionManager.estPatientActif()) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille(), SessionManager.getIdMembre())) {
                     membresIds.put(m.nomComplet(), m.idMembre());
                     nomsMembres.add(m.nomComplet());
                 }
@@ -167,8 +170,8 @@ public class PatientDocumentsController {
 
     private void chargerDonneesInitiales() {
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                tousLesDocuments.setAll(patientDAO.listerDocumentsFamille(SessionManager.getIdFamille()));
+            if (SessionManager.estPatientActif()) {
+                tousLesDocuments.setAll(patientDAO.listerDocumentsFamille(SessionManager.getIdFamille(), SessionManager.getIdMembre()));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -176,35 +179,34 @@ public class PatientDocumentsController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String recherche = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String recherche = normaliser(searchField.getText());
         String membre = membreCombo.getValue();
         String categorie = categorieCombo.getValue();
 
         List<DocumentItem> filtres = tousLesDocuments.stream()
                 .filter(d -> recherche.isEmpty()
-                        || d.getNomDocument().toLowerCase().contains(recherche)
-                        || d.getAuteur().toLowerCase().contains(recherche)
-                        || d.getMembre().toLowerCase().contains(recherche))
-                .filter(d -> membre == null || "Tous les membres".equals(membre) || d.getMembre().equalsIgnoreCase(membre))
-                .filter(d -> categorie == null || "Toutes les catégories".equals(categorie) || d.getType().equalsIgnoreCase(categorie))
+                        || normaliser(d.getNomDocument()).contains(recherche)
+                        || normaliser(d.getAuteur()).contains(recherche)
+                        || normaliser(d.getMembre()).contains(recherche))
+                .filter(d -> membre == null || "Tous les membres".equals(membre) || normaliser(d.getMembre()).equals(normaliser(membre)))
+                .filter(d -> categorie == null || "Toutes les catégories".equals(categorie) || normaliser(d.getType()).equals(normaliser(categorie)))
                 .collect(Collectors.toList());
 
-        documentsTable.setItems(FXCollections.observableArrayList(filtres));
-        documentsTable.refresh();
+        PaginationHelper.paginer(documentsTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
 
-        int nbLignes = Math.max(filtres.size(), 1);
-        double hauteurTable = 40.0 + (nbLignes * 46.0);
-        documentsTable.setPrefHeight(hauteurTable);
-        documentsTable.setMinHeight(hauteurTable);
-        documentsTable.setMaxHeight(hauteurTable);
-
-        totalDocumentsLabel.setText(tousLesDocuments.size() + " documents");
-        if (filtres.isEmpty()) {
-            paginationInfoLabel.setText("Aucun document trouvé");
-        } else {
-            paginationInfoLabel.setText("Affichage de 1 à " + filtres.size() + " sur " + filtres.size() + " éléments");
-        }
+        int nb = tousLesDocuments.size();
+        totalDocumentsLabel.setText(nb + (nb > 1 ? " documents" : " document"));
     }
 
     /* =========================================================================
@@ -482,7 +484,7 @@ public class PatientDocumentsController {
                         + "Fichier d'origine : " + nom + ".";
                 File f = fichierChoisiRef.get();
                 Integer idMembre = membreSelect.getValue() != null ? membresIds.get(membreSelect.getValue()) : null;
-                if (idMembre != null && SessionManager.getIdFamille() > 0) {
+                if (idMembre != null && SessionManager.estPatientActif()) {
                     try {
                         patientDAO.ajouterDocumentMedical(
                                 SessionManager.getIdFamille(),

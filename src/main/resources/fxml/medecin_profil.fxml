@@ -21,7 +21,7 @@
             </StackPane>
             <Label style="-fx-font-size: 13px; -fx-text-fill: #475569;" text="Établissement d'exercice principal :" />
             <Label fx:id="bandeauCliniqueLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"
-                   text="Polyclinique PISAM Cocody — Service Pédiatrie" />
+                   text="—" />
             <Region HBox.hgrow="ALWAYS" />
             <Label styleClass="badge-valide" text="Compte vérifié" />
         </HBox>
@@ -36,12 +36,12 @@
                 <HBox alignment="CENTER_LEFT" spacing="14.0">
                     <StackPane maxHeight="48.0" maxWidth="48.0" minHeight="48.0" minWidth="48.0"
                                style="-fx-background-color: #DBEAFE; -fx-background-radius: 24px;">
-                        <Label fx:id="avatarInitialesLabel" style="-fx-text-fill: #1E3A8A; -fx-font-weight: bold; -fx-font-size: 16px;" text="YK" />
+                        <Label fx:id="avatarInitialesLabel" style="-fx-text-fill: #1E3A8A; -fx-font-weight: bold; -fx-font-size: 16px;" text="--" />
                     </StackPane>
 
                     <VBox spacing="2.0">
-                        <Label fx:id="titreNomLabel" style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Dr. Yao Kouassi" />
-                        <Label fx:id="sousTitreSpecLabel" style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Pédiatre · Ordre des Médecins de Côte d'Ivoire" />
+                        <Label fx:id="titreNomLabel" style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="—" />
+                        <Label fx:id="sousTitreSpecLabel" style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="—" />
                     </VBox>
                 </HBox>
 
@@ -54,25 +54,25 @@
                     <VBox spacing="5.0" style="-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 12px;"
                           GridPane.columnIndex="0" GridPane.rowIndex="0">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Nom complet" />
-                        <TextField fx:id="nomField" prefHeight="34.0" styleClass="champ-texte" text="Dr. Yao Kouassi" />
+                        <TextField fx:id="nomField" prefHeight="34.0" styleClass="champ-texte" text="" />
                     </VBox>
 
                     <VBox spacing="5.0" style="-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 12px;"
                           GridPane.columnIndex="1" GridPane.rowIndex="0">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Numéro d'ordre" />
-                        <TextField fx:id="ordreField" prefHeight="34.0" styleClass="champ-texte" text="CI-MED-12489" />
+                        <TextField fx:id="ordreField" editable="false" prefHeight="34.0" styleClass="champ-texte" text="" />
                     </VBox>
 
                     <VBox spacing="5.0" style="-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 12px;"
                           GridPane.columnIndex="0" GridPane.rowIndex="1">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Spécialité" />
-                        <TextField fx:id="specialiteField" prefHeight="34.0" styleClass="champ-texte" text="Pédiatrie" />
+                        <TextField fx:id="specialiteField" prefHeight="34.0" styleClass="champ-texte" text="" />
                     </VBox>
 
                     <VBox spacing="5.0" style="-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 12px;"
                           GridPane.columnIndex="1" GridPane.rowIndex="1">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Clinique principale" />
-                        <TextField fx:id="cliniqueField" prefHeight="34.0" styleClass="champ-texte" text="Polyclinique PISAM Cocody" />
+                        <TextField fx:id="cliniqueField" prefHeight="34.0" styleClass="champ-texte" text="" />
                     </VBox>
                 </GridPane>
             </VBox>
@@ -85,12 +85,12 @@
 
                 <VBox spacing="5.0">
                     <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #475569;" text="Adresse e-mail professionnelle" />
-                    <TextField fx:id="emailField" prefHeight="36.0" styleClass="champ-texte" text="yao.kouassi@keneya.ci" />
+                    <TextField fx:id="emailField" prefHeight="36.0" styleClass="champ-texte" text="" />
                 </VBox>
 
                 <VBox spacing="5.0">
                     <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #475569;" text="Téléphone" />
-                    <TextField fx:id="telephoneField" prefHeight="36.0" styleClass="champ-texte" text="+225 07 07 07 07 07" />
+                    <TextField fx:id="telephoneField" prefHeight="36.0" styleClass="champ-texte" text="" />
                 </VBox>
 
                 <!-- Encadré signature électronique (même style que Autorisations dans Ma Famille) -->

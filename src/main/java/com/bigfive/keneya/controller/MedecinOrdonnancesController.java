@@ -3,6 +3,7 @@ package com.bigfive.keneya.controller;
 import com.bigfive.keneya.dao.MedecinDAO;
 import com.bigfive.keneya.dao.MedecinDAO.ConsultationChoix;
 import com.bigfive.keneya.dao.MedecinDAO.PatientChoix;
+import com.bigfive.keneya.dao.MedecinDAO.ProfilMedecin;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -32,6 +33,9 @@ public class MedecinOrdonnancesController {
     @FXML private Label apercuDateLabel;
     @FXML private Label apercuPatientLabel;
     @FXML private Label apercuConsultLabel;
+    @FXML private Label apercuMedecinLabel;
+    @FXML private Label apercuSpecialiteLabel;
+    @FXML private Label apercuSignatureLabel;
     @FXML private VBox apercuMedicamentsBox;
     @FXML private Label apercuRecoLabel;
 
@@ -42,6 +46,21 @@ public class MedecinOrdonnancesController {
 
     @FXML
     public void initialize() {
+        String nomMed = SessionManager.getNomComplet() != null ? SessionManager.getNomComplet() : "Médecin";
+        String specClin = SessionManager.getSousTitreProfil() != null ? SessionManager.getSousTitreProfil() : "KENEYA";
+        try {
+            ProfilMedecin pm = medecinDAO.chargerProfilMedecin(SessionManager.getIdMedecin());
+            if (pm != null) {
+                nomMed = pm.nomComplet();
+                specClin = pm.specialite() + " · " + pm.clinique();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        apercuMedecinLabel.setText(nomMed);
+        apercuSpecialiteLabel.setText(specClin);
+        apercuSignatureLabel.setText("Signé : " + nomMed);
+
         try {
             for (PatientChoix p : medecinDAO.listerTousLesMembresPourCombo()) {
                 membresIds.put(p.nomComplet(), p.idMembre());
@@ -59,8 +78,6 @@ public class MedecinOrdonnancesController {
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         apercuDateLabel.setText("Émis le : " + dateStr);
 
-        recommandationsArea.setText("Bonne hydratation et surveillance de la température.");
-
         patientCombo.setOnAction(e -> {
             feedbackLabel.setText("");
             chargerConsultationsPatient();
@@ -69,7 +86,7 @@ public class MedecinOrdonnancesController {
         consultationCombo.setOnAction(e -> { feedbackLabel.setText(""); actualiserApercu(); });
         recommandationsArea.textProperty().addListener((obs, o, n) -> { feedbackLabel.setText(""); actualiserApercu(); });
 
-        ajouterLigne("Paracétamol", "500 mg", "1 comprimé matin et soir", "5 jours");
+        ajouterLigne("", "", "", "");
         actualiserApercu();
     }
 
@@ -149,8 +166,10 @@ public class MedecinOrdonnancesController {
     }
 
     private void actualiserApercu() {
-        apercuPatientLabel.setText(patientCombo.getValue());
-        apercuConsultLabel.setText(consultationCombo.getValue());
+        String pat = patientCombo.getValue();
+        String con = consultationCombo.getValue();
+        apercuPatientLabel.setText(pat != null ? pat : "Aucun patient sélectionné");
+        apercuConsultLabel.setText(con != null ? con : "—");
         apercuMedicamentsBox.getChildren().clear();
 
         int count = 0;
@@ -215,13 +234,24 @@ public class MedecinOrdonnancesController {
     }
 
     private void persisterOrdonnance(String messageSucces) {
+        String patientNom = patientCombo.getValue();
+        Integer idMembre = patientNom != null ? membresIds.get(patientNom) : null;
+        if (idMembre == null || SessionManager.getIdMedecin() <= 0) {
+            feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+            feedbackLabel.setText("Veuillez sélectionner un patient.");
+            return;
+        }
+        String texte = construireTexteOrdonnance();
+        if (texte.isBlank()) {
+            feedbackLabel.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+            feedbackLabel.setText("Veuillez saisir au moins un médicament ou une recommandation.");
+            return;
+        }
         String lib = consultationCombo.getValue();
         Integer idRdv = lib != null ? consultationsIds.get(lib) : null;
-        String texte = construireTexteOrdonnance();
         try {
-            if (idRdv != null && !texte.isBlank()) {
-                medecinDAO.sauvegarderOrdonnance(idRdv, texte);
-            }
+            medecinDAO.sauvegarderOuCreerOrdonnance(SessionManager.getIdMedecin(), idMembre, idRdv, texte);
+            chargerConsultationsPatient();
             feedbackLabel.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
             feedbackLabel.setText(messageSucces);
         } catch (Exception e) {

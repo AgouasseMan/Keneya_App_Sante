@@ -24,8 +24,8 @@
                 </StackPane>
                 <VBox spacing="2.0">
                     <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Familles inscrites" />
-                    <Label style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="1 248" />
-                    <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="+48 ce mois" />
+                    <Label fx:id="kpiFamillesVal" style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0" />
+                    <Label fx:id="kpiFamillesSub" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="0 membre" />
                 </VBox>
             </HBox>
 
@@ -38,13 +38,13 @@
                              fill="TRANSPARENT" scaleX="0.78" scaleY="0.78" stroke="#1E3A8A" strokeWidth="1.8" />
                 </StackPane>
                 <VBox spacing="2.0">
-                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Médecins actifs" />
-                    <Label style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="86" />
-                    <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="7 validations en attente" />
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Médecins validés" />
+                    <Label fx:id="kpiMedecinsVal" style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0" />
+                    <Label fx:id="kpiMedecinsSub" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="0 en attente" />
                 </VBox>
             </HBox>
 
-            <!-- KPI 3 : Consultations du mois -->
+            <!-- KPI 3 : Consultations -->
             <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="carte-blanche" HBox.hgrow="ALWAYS">
                 <padding><Insets bottom="18.0" left="20.0" right="20.0" top="18.0" /></padding>
                 <StackPane maxHeight="42.0" maxWidth="42.0" minHeight="42.0" minWidth="42.0"
@@ -53,9 +53,9 @@
                              fill="TRANSPARENT" scaleX="0.78" scaleY="0.78" stroke="#1E3A8A" strokeWidth="1.8" />
                 </StackPane>
                 <VBox spacing="2.0">
-                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Consultations du mois" />
-                    <Label style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="3 420" />
-                    <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="+12 % par rapport à mai" />
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Rendez-vous actifs" />
+                    <Label fx:id="kpiConsultsVal" style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0" />
+                    <Label fx:id="kpiConsultsSub" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="0 terminée" />
                 </VBox>
             </HBox>
         </HBox>

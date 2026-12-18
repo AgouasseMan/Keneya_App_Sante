@@ -25,6 +25,7 @@ public class PatientFamilleController {
 
     @FXML private Label medecinAvatarLabel;
     @FXML private Label medecinNomLabel;
+    @FXML private Button btnAjouterMembre;
     @FXML private VBox membresListContainer;
 
     @FXML private Label detailAvatarLabel;
@@ -41,14 +42,18 @@ public class PatientFamilleController {
 
     @FXML
     public void initialize() {
+        if (btnAjouterMembre != null && SessionManager.getIdFamille() <= 0) {
+            btnAjouterMembre.setVisible(false);
+            btnAjouterMembre.setManaged(false);
+        }
         chargerMedecinReferent();
         chargerMembres();
     }
 
     private void chargerMedecinReferent() {
         try {
-            if (SessionManager.getIdFamille() <= 0) return;
-            MedecinChoix ref = patientDAO.chargerMedecinReferent(SessionManager.getIdFamille());
+            if (!SessionManager.estPatientActif()) return;
+            MedecinChoix ref = patientDAO.chargerMedecinReferent(SessionManager.getIdFamille(), SessionManager.getIdMembre());
             if (ref != null) {
                 medecinNomLabel.setText(ref.libelle());
                 medecinAvatarLabel.setText(extraireInitiales(ref.nomComplet().replace("Dr.", "").trim()));
@@ -64,8 +69,8 @@ public class PatientFamilleController {
     private void chargerMembres() {
         membres.clear();
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                for (MembreFamilleData d : patientDAO.listerMembresFamille(SessionManager.getIdFamille())) {
+            if (SessionManager.estPatientActif()) {
+                for (MembreFamilleData d : patientDAO.listerMembresFamille(SessionManager.getIdFamille(), SessionManager.getIdMembre())) {
                     membres.add(new MembreFamille(
                             d,
                             d.initiales(),
@@ -184,7 +189,10 @@ public class PatientFamilleController {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        if (medecinsMap.isEmpty()) return;
+        if (medecinsMap.isEmpty()) {
+            new Alert(Alert.AlertType.INFORMATION, "Aucun médecin validé disponible dans la base de données.").showAndWait();
+            return;
+        }
 
         List<String> medecins = new ArrayList<>(medecinsMap.keySet());
         String defaut = medecins.contains(medecinNomLabel.getText()) ? medecinNomLabel.getText() : medecins.get(0);
@@ -197,9 +205,9 @@ public class PatientFamilleController {
         Optional<String> choix = dialog.showAndWait();
         choix.ifPresent(nom -> {
             MedecinChoix m = medecinsMap.get(nom);
-            if (m != null && SessionManager.getIdFamille() > 0) {
+            if (m != null && SessionManager.estPatientActif()) {
                 try {
-                    patientDAO.affecterMedecinReferent(SessionManager.getIdFamille(), m.idMedecin());
+                    patientDAO.affecterMedecinReferent(SessionManager.getIdFamille(), SessionManager.getIdMembre(), m.idMedecin());
                     chargerMedecinReferent();
                 } catch (Exception ex) {
                     ex.printStackTrace();

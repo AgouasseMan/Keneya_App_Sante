@@ -30,6 +30,7 @@ public class MedecinPatientsController {
 
     @FXML private TableView<PatientMedecinItem> patientsTable;
     @FXML private TableColumn<PatientMedecinItem, String> colNom;
+    @FXML private TableColumn<PatientMedecinItem, String> colFamille;
     @FXML private TableColumn<PatientMedecinItem, String> colAgeSexe;
     @FXML private TableColumn<PatientMedecinItem, String> colGroupe;
     @FXML private TableColumn<PatientMedecinItem, String> colTelephone;
@@ -55,6 +56,7 @@ public class MedecinPatientsController {
         statutFilterCombo.setValue("Tous les suivis");
 
         colNom.setCellValueFactory(d -> d.getValue().nomProperty());
+        colFamille.setCellValueFactory(d -> d.getValue().familleProperty());
         colAgeSexe.setCellValueFactory(d -> d.getValue().ageSexeProperty());
         colGroupe.setCellValueFactory(d -> d.getValue().groupeProperty());
         colTelephone.setCellValueFactory(d -> d.getValue().telephoneProperty());
@@ -315,7 +317,7 @@ public class MedecinPatientsController {
 
     public static class PatientMedecinItem {
         private final int idMembre;
-        private final SimpleStringProperty nom, ageSexe, groupe, telephone, derniereVisite, statut;
+        private final SimpleStringProperty nom, famille, ageSexe, groupe, telephone, derniereVisite, statut;
         final String notes, foyer, allergiesBrutes, antecedentsBruts;
 
         public PatientMedecinItem(String nom, String ageSexe, String groupe, String telephone, String derniereVisite, String statut, String notes, String foyer) {
@@ -327,6 +329,7 @@ public class MedecinPatientsController {
                                   String allergiesBrutes, String antecedentsBruts) {
             this.idMembre = idMembre;
             this.nom = new SimpleStringProperty(nom);
+            this.famille = new SimpleStringProperty(foyer != null ? foyer : "");
             this.ageSexe = new SimpleStringProperty(ageSexe);
             this.groupe = new SimpleStringProperty(groupe);
             this.telephone = new SimpleStringProperty(telephone);
@@ -341,6 +344,7 @@ public class MedecinPatientsController {
         public int getIdMembre() { return idMembre; }
 
         public String getNom() { return nom.get(); }
+        public String getFamille() { return famille.get(); }
         public String getAgeSexe() { return ageSexe.get(); }
         public String getGroupe() { return groupe.get(); }
         public String getTelephone() { return telephone.get(); }
@@ -349,6 +353,7 @@ public class MedecinPatientsController {
         public void setStatut(String s) { this.statut.set(s); }
 
         public SimpleStringProperty nomProperty() { return nom; }
+        public SimpleStringProperty familleProperty() { return famille; }
         public SimpleStringProperty ageSexeProperty() { return ageSexe; }
         public SimpleStringProperty groupeProperty() { return groupe; }
         public SimpleStringProperty telephoneProperty() { return telephone; }

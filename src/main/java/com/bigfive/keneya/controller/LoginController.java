@@ -1,5 +1,6 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.config.DatabaseConnection;
 import com.bigfive.keneya.dao.AuthDAO;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.collections.FXCollections;
@@ -42,6 +43,10 @@ public class LoginController {
             passwordVisibleField.textProperty().bindBidirectional(passwordField.textProperty());
         }
         handleSelectPatient();
+        String erreurBd = DatabaseConnection.testerConnexionDetail();
+        if (erreurBd != null) {
+            afficherErreur(erreurBd + "\nRenseignez vos identifiants dans src/main/resources/db.properties.");
+        }
     }
 
     @FXML
@@ -66,7 +71,7 @@ public class LoginController {
     private void handleSelectPatient() {
         selectedRole = "PATIENT";
         activerOngletRole(btnRolePatient);
-        emailField.setPromptText("moussa.kone@gmail.com");
+        emailField.setPromptText("patient@exemple.ci");
         masquerErreur();
     }
 
@@ -74,7 +79,7 @@ public class LoginController {
     private void handleSelectMedecin() {
         selectedRole = "MEDECIN";
         activerOngletRole(btnRoleMedecin);
-        emailField.setPromptText("dr.yao@pisam.ci");
+        emailField.setPromptText("medecin@exemple.ci");
         masquerErreur();
     }
 
@@ -82,7 +87,7 @@ public class LoginController {
     private void handleSelectAdmin() {
         selectedRole = "ADMIN";
         activerOngletRole(btnRoleAdmin);
-        emailField.setPromptText("admin@keneya.ci");
+        emailField.setPromptText("admin@exemple.ci");
         masquerErreur();
     }
 
@@ -158,8 +163,8 @@ public class LoginController {
         Label lblTit = new Label("Créer un compte KENEYA");
         lblTit.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
 
-        ComboBox<String> cbType = new ComboBox<>(FXCollections.observableArrayList("Patient (Famille)", "Médecin"));
-        cbType.setValue("MEDECIN".equals(selectedRole) ? "Médecin" : "Patient (Famille)");
+        ComboBox<String> cbType = new ComboBox<>(FXCollections.observableArrayList("Patient (Individuel)", "Patient (Famille)", "Médecin"));
+        cbType.setValue("MEDECIN".equals(selectedRole) ? "Médecin" : "Patient (Individuel)");
         cbType.setMaxWidth(Double.MAX_VALUE);
 
         TextField tfNom = new TextField(); tfNom.setPromptText("Nom"); tfNom.getStyleClass().add("champ-texte");
@@ -177,19 +182,27 @@ public class LoginController {
         ComboBox<String> cbGroupe = new ComboBox<>(FXCollections.observableArrayList("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"));
         cbGroupe.setValue("O+");
 
-        // Champs Médecin
+        // Champs Médecin (chargés uniquement depuis la BD)
         List<String> specsDb = authDAO.listerNomsActifs("specialites");
-        if (specsDb.isEmpty()) specsDb = List.of("Médecine Générale", "Pédiatrie", "Cardiologie", "Gynécologie-Obstétrique", "Dermatologie");
         ComboBox<String> cbSpec = new ComboBox<>(FXCollections.observableArrayList(specsDb));
-        cbSpec.setValue(specsDb.get(0));
+        cbSpec.setEditable(true);
+        if (!specsDb.isEmpty()) {
+            cbSpec.setValue(specsDb.get(0));
+        } else {
+            cbSpec.setPromptText("Saisir une spécialité");
+        }
         cbSpec.setMaxWidth(Double.MAX_VALUE);
 
         TextField tfOrdre = new TextField(); tfOrdre.setPromptText("Ex : ONMCI-2026-200"); tfOrdre.getStyleClass().add("champ-texte");
 
         List<String> clinDb = authDAO.listerNomsActifs("cliniques");
-        if (clinDb.isEmpty()) clinDb = List.of("Polyclinique PISAM Cocody", "Clinique Farah Marcory");
         ComboBox<String> cbClinique = new ComboBox<>(FXCollections.observableArrayList(clinDb));
-        cbClinique.setValue(clinDb.get(0));
+        cbClinique.setEditable(true);
+        if (!clinDb.isEmpty()) {
+            cbClinique.setValue(clinDb.get(0));
+        } else {
+            cbClinique.setPromptText("Saisir le nom de la clinique");
+        }
         cbClinique.setMaxWidth(Double.MAX_VALUE);
 
         TextField tfVille = new TextField("Abidjan"); tfVille.getStyleClass().add("champ-texte");
@@ -217,11 +230,18 @@ public class LoginController {
             } else {
                 HBox rowSg = new HBox(10.0, new Label("Sexe :"), cbSexe, new Label("Groupe sanguin :"), cbGroupe);
                 rowSg.setAlignment(Pos.CENTER_LEFT);
-                specifiqueBox.getChildren().addAll(
-                        new Label("Nom du foyer familial :"), tfFamille,
-                        new Label("Date de naissance :"), dpNaissance,
-                        rowSg
-                );
+                if ("Patient (Famille)".equals(cbType.getValue())) {
+                    specifiqueBox.getChildren().addAll(
+                            new Label("Nom du foyer familial :"), tfFamille,
+                            new Label("Date de naissance :"), dpNaissance,
+                            rowSg
+                    );
+                } else {
+                    specifiqueBox.getChildren().addAll(
+                            new Label("Date de naissance :"), dpNaissance,
+                            rowSg
+                    );
+                }
             }
             modal.sizeToScene();
         };
@@ -252,13 +272,19 @@ public class LoginController {
 
             AuthDAO.AuthResult res;
             if ("Médecin".equals(cbType.getValue())) {
-                if (tfOrdre.getText().trim().isEmpty()) {
+                String specVal = cbSpec.getEditor().getText().trim().isEmpty()
+                        ? (cbSpec.getValue() == null ? "" : cbSpec.getValue().trim())
+                        : cbSpec.getEditor().getText().trim();
+                String clinVal = cbClinique.getEditor().getText().trim().isEmpty()
+                        ? (cbClinique.getValue() == null ? "" : cbClinique.getValue().trim())
+                        : cbClinique.getEditor().getText().trim();
+                if (tfOrdre.getText().trim().isEmpty() || specVal.isEmpty() || clinVal.isEmpty()) {
                     lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
-                    lblFeedback.setText("Le numéro d'ordre est obligatoire pour un médecin.");
+                    lblFeedback.setText("Spécialité, clinique et numéro d'ordre sont obligatoires pour un médecin.");
                     return;
                 }
                 res = authDAO.inscrireMedecin(nom, prenom, email, tel, mdp,
-                        cbSpec.getValue(), tfOrdre.getText().trim(), cbClinique.getValue(), tfVille.getText().trim());
+                        specVal, tfOrdre.getText().trim(), clinVal, tfVille.getText().trim());
                 if (res.succes()) {
                     lblFeedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
                     lblFeedback.setText("✓ Demande médecin enregistrée (en attente de validation Admin).");
@@ -266,7 +292,9 @@ public class LoginController {
                     emailField.setText(email);
                 }
             } else {
-                String nomFam = tfFamille.getText().trim().isEmpty() ? "Famille " + nom : tfFamille.getText().trim();
+                String nomFam = "Patient (Famille)".equals(cbType.getValue())
+                        ? (tfFamille.getText().trim().isEmpty() ? "Famille " + nom : tfFamille.getText().trim())
+                        : "";
                 LocalDate dob = dpNaissance.getValue() != null ? dpNaissance.getValue() : LocalDate.of(1995, 1, 1);
                 res = authDAO.inscrirePatient(nom, prenom, email, tel, mdp, nomFam, dob, cbSexe.getValue(), cbGroupe.getValue());
                 if (res.succes()) {
@@ -328,8 +356,26 @@ public class LoginController {
 
         Button btnOk = new Button(boutonValiderTexte);
         btnOk.getStyleClass().add("bouton-primaire");
-        btnOk.setOnAction(e -> lblFeedback.setText("✓ Demande enregistrée pour " +
-                (tfMail.getText().trim().isEmpty() ? "votre adresse" : tfMail.getText().trim())));
+        btnOk.setOnAction(e -> {
+            String mail = tfMail.getText().trim();
+            if (mail.isEmpty()) {
+                lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                lblFeedback.setText("Veuillez saisir votre adresse e-mail.");
+                return;
+            }
+            try {
+                if (authDAO.verifierEmailExiste(mail)) {
+                    lblFeedback.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    lblFeedback.setText("✓ Compte trouvé en base. Contactez l'administrateur pour réinitialiser le mot de passe.");
+                } else {
+                    lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    lblFeedback.setText("Aucun compte associé à cette adresse e-mail dans la base de données.");
+                }
+            } catch (Exception ex) {
+                lblFeedback.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px; -fx-font-weight: bold;");
+                lblFeedback.setText("Erreur base de données : " + ex.getMessage());
+            }
+        });
 
         actions.getChildren().addAll(btnAnnuler, btnOk);
         box.getChildren().addAll(lblTit, lblDesc, tfMail, lblFeedback, actions);

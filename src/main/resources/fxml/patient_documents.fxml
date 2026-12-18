@@ -45,7 +45,7 @@
                 <Region HBox.hgrow="ALWAYS" />
                 <Label fx:id="totalDocumentsLabel"
                        style="-fx-text-fill: #64748B; -fx-font-size: 12px;"
-                       text="4 documents" />
+                       text="0 document" />
             </HBox>
 
             <TableView fx:id="documentsTable">
@@ -65,13 +65,9 @@
             <HBox alignment="CENTER_LEFT">
                 <Label fx:id="paginationInfoLabel"
                        style="-fx-text-fill: #64748B; -fx-font-size: 12px;"
-                       text="Affichage de 1 à 4 sur 4 éléments" />
+                       text="" />
                 <Region HBox.hgrow="ALWAYS" />
-                <HBox spacing="4.0">
-                    <Button styleClass="bouton-secondaire" text="‹" />
-                    <Button styleClass="bouton-primaire" text="1" />
-                    <Button styleClass="bouton-secondaire" text="›" />
-                </HBox>
+                <HBox fx:id="paginationButtonsBox" spacing="4.0" />
             </HBox>
         </VBox>
 

@@ -1,10 +1,10 @@
 -- ============================================================================
 -- PROJET KƐNƐYA (V1.0) - GROUPE BIG FIVE
--- Script de création du schéma relationnel (PostgreSQL)
--- Auteur : Agamah
+-- Script de création du schéma relationnel complet (PostgreSQL)
 -- ============================================================================
 
 -- Nettoyage préalable dans l'ordre inverse des dépendances (FK)
+DROP TABLE IF EXISTS documents_medicaux CASCADE;
 DROP TABLE IF EXISTS factures CASCADE;
 DROP TABLE IF EXISTS vaccinations CASCADE;
 DROP TABLE IF EXISTS rendez_vous CASCADE;
@@ -13,6 +13,10 @@ DROP TABLE IF EXISTS membres_famille CASCADE;
 DROP TABLE IF EXISTS familles CASCADE;
 DROP TABLE IF EXISTS medecins CASCADE;
 DROP TABLE IF EXISTS utilisateurs CASCADE;
+DROP TABLE IF EXISTS sauvegardes_historique CASCADE;
+DROP TABLE IF EXISTS parametres_plateforme CASCADE;
+DROP TABLE IF EXISTS cliniques CASCADE;
+DROP TABLE IF EXISTS specialites CASCADE;
 
 -- 1. Table utilisateurs
 CREATE TABLE utilisateurs (
@@ -45,10 +49,12 @@ CREATE TABLE familles (
     id_medecin_referent INT REFERENCES medecins(id_medecin) ON DELETE SET NULL
 );
 
--- 4. Table membres_famille
+-- 4. Table membres_famille (membres des familles OU patients individuels si id_famille IS NULL)
 CREATE TABLE membres_famille (
     id_membre SERIAL PRIMARY KEY,
-    id_famille INT NOT NULL REFERENCES familles(id_famille) ON DELETE CASCADE,
+    id_famille INT REFERENCES familles(id_famille) ON DELETE CASCADE,
+    id_user INT UNIQUE REFERENCES utilisateurs(id_user) ON DELETE CASCADE,
+    id_medecin_referent INT REFERENCES medecins(id_medecin) ON DELETE SET NULL,
     nom VARCHAR(100) NOT NULL,
     prenom VARCHAR(100) NOT NULL,
     date_naissance DATE NOT NULL,
@@ -106,4 +112,52 @@ CREATE TABLE factures (
     statut_paiement VARCHAR(20) NOT NULL DEFAULT 'A_PAYER' CHECK (statut_paiement IN ('A_PAYER', 'PAYEE', 'ANNULEE')),
     mode_paiement VARCHAR(50),
     date_paiement TIMESTAMP
+);
+
+-- 9. Table specialites
+CREATE TABLE specialites (
+    id_specialite SERIAL PRIMARY KEY,
+    nom VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    statut VARCHAR(20) NOT NULL DEFAULT 'Actif' CHECK (statut IN ('Actif', 'Inactif'))
+);
+
+-- 10. Table cliniques
+CREATE TABLE cliniques (
+    id_clinique SERIAL PRIMARY KEY,
+    nom VARCHAR(150) NOT NULL UNIQUE,
+    ville VARCHAR(100) NOT NULL DEFAULT 'Abidjan',
+    commune VARCHAR(100) NOT NULL DEFAULT 'Cocody',
+    adresse VARCHAR(200) NOT NULL DEFAULT '',
+    telephone VARCHAR(40) NOT NULL DEFAULT '',
+    statut VARCHAR(20) NOT NULL DEFAULT 'Actif' CHECK (statut IN ('Actif', 'Inactif'))
+);
+
+-- 11. Table parametres_plateforme
+CREATE TABLE parametres_plateforme (
+    cle VARCHAR(100) PRIMARY KEY,
+    valeur TEXT NOT NULL
+);
+
+-- 12. Table sauvegardes_historique
+CREATE TABLE sauvegardes_historique (
+    id_sauvegarde SERIAL PRIMARY KEY,
+    date_sauvegarde VARCHAR(50) NOT NULL,
+    type_sauvegarde VARCHAR(40) NOT NULL,
+    duree VARCHAR(30) NOT NULL,
+    taille VARCHAR(30) NOT NULL,
+    etat VARCHAR(30) NOT NULL DEFAULT 'Validé'
+);
+
+-- 13. Table documents_medicaux
+CREATE TABLE documents_medicaux (
+    id_document SERIAL PRIMARY KEY,
+    id_famille INT REFERENCES familles(id_famille) ON DELETE CASCADE,
+    id_membre INT NOT NULL REFERENCES membres_famille(id_membre) ON DELETE CASCADE,
+    nom_document VARCHAR(200) NOT NULL,
+    type_document VARCHAR(60) NOT NULL,
+    date_ajout DATE NOT NULL DEFAULT CURRENT_DATE,
+    auteur VARCHAR(150) NOT NULL,
+    contenu_apercu TEXT NOT NULL DEFAULT '',
+    chemin_local TEXT
 );

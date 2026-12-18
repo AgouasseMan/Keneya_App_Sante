@@ -2,6 +2,7 @@ package com.bigfive.keneya.controller;
 
 import com.bigfive.keneya.dao.PatientDAO;
 import com.bigfive.keneya.dao.PatientDAO.DashboardStats;
+import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -12,18 +13,26 @@ import javafx.scene.control.*;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 
+import java.util.List;
 import java.util.Locale;
 
 public class PatientDashboardController {
 
     private final PatientDAO patientDAO = new PatientDAO();
 
+    @FXML private Label kpiRdvBadge;
     @FXML private Label kpiRdvValeur;
     @FXML private Label kpiRdvDetail;
+    @FXML private Label kpiVaccinBadge;
     @FXML private Label kpiVaccinValeur;
     @FXML private Label kpiVaccinDetail;
+    @FXML private Label kpiFactureBadge;
     @FXML private Label kpiFactureValeur;
     @FXML private Label kpiFactureDetail;
+
+    @FXML private Label carteFamilleDetail;
+    @FXML private Label carteVaccinDetail;
+    @FXML private Label carteDocumentsDetail;
 
     @FXML private TableView<RendezVousItem> rdvTable;
     @FXML private TableColumn<RendezVousItem, String> colPatient;
@@ -35,6 +44,7 @@ public class PatientDashboardController {
     @FXML private TableColumn<RendezVousItem, String> colStatut;
     @FXML private TableColumn<RendezVousItem, String> colActions;
     @FXML private Label paginationInfoLabel;
+    @FXML private HBox paginationButtonsBox;
 
     @FXML
     public void initialize() {
@@ -96,30 +106,46 @@ public class PatientDashboardController {
     }
 
     private void chargerDonneesInitiales() {
-        ObservableList<RendezVousItem> liste = FXCollections.observableArrayList();
+        List<RendezVousItem> liste = List.of();
         try {
             int idFamille = SessionManager.getIdFamille();
-            if (idFamille > 0) {
-                DashboardStats stats = patientDAO.chargerDashboardStats(idFamille);
-                kpiRdvValeur.setText(stats.rdvAvenir() + (stats.rdvAvenir() > 1 ? " rendez-vous" : " rendez-vous"));
+            int idMembre = SessionManager.getIdMembre();
+            if (SessionManager.estPatientActif()) {
+                DashboardStats stats = patientDAO.chargerDashboardStats(idFamille, idMembre);
+                kpiRdvValeur.setText(stats.rdvAvenir() + " rendez-vous");
                 kpiRdvDetail.setText(stats.prochainRdvDetail());
+                kpiRdvBadge.setText(stats.rdvAvenir() > 0 ? "Confirmé" : "Aucun");
+                kpiRdvBadge.getStyleClass().setAll(stats.rdvAvenir() > 0 ? "badge-valide" : "badge-attente");
+
                 kpiVaccinValeur.setText(stats.totalVaccins() + (stats.totalVaccins() > 1 ? " vaccins" : " vaccin"));
                 kpiVaccinDetail.setText(stats.rappelsVaccins() > 0
-                        ? stats.rappelsVaccins() + " rappel(s) prévu(s)"
+                        ? stats.prochainVaccinDetail()
                         : "Carnet à jour");
+                kpiVaccinBadge.setText(stats.rappelsVaccins() > 0 ? stats.rappelsVaccins() + " rappel(s)" : "À jour");
+                kpiVaccinBadge.getStyleClass().setAll(stats.rappelsVaccins() > 0 ? "badge-attente" : "badge-valide");
+
                 kpiFactureValeur.setText(String.format(Locale.FRANCE, "%,d FCFA", stats.montantFacturesAPayer())
                         .replace('\u00A0', ' ').replace('\u202F', ' '));
-                kpiFactureDetail.setText(stats.nbFacturesAPayer() + " facture(s) à payer");
+                kpiFactureDetail.setText(stats.nbFacturesAPayer() + (stats.nbFacturesAPayer() > 1 ? " factures à payer" : " facture à payer"));
+                kpiFactureBadge.setText(stats.nbFacturesAPayer() > 0 ? "À payer" : "Soldé");
+                kpiFactureBadge.getStyleClass().setAll(stats.nbFacturesAPayer() > 0 ? "badge-refuse" : "badge-valide");
 
-                liste.addAll(patientDAO.listerRdvDashboard(idFamille));
+                String texteFamille = idFamille > 0
+                        ? stats.nbMembresFamille() + (stats.nbMembresFamille() > 1 ? " membres enregistrés" : " membre enregistré")
+                        : "Suivi individuel";
+                if (stats.medecinReferent() != null && !stats.medecinReferent().isBlank()) {
+                    texteFamille += " · " + stats.medecinReferent();
+                }
+                carteFamilleDetail.setText(texteFamille);
+                carteVaccinDetail.setText(stats.rappelsVaccins() + (stats.rappelsVaccins() > 1 ? " rappels à venir" : " rappel à venir"));
+                carteDocumentsDetail.setText(stats.nbDocuments() + (stats.nbDocuments() > 1 ? " documents archivés" : " document archivé"));
+
+                liste = patientDAO.listerRdvDashboard(idFamille, idMembre);
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
-        rdvTable.setItems(liste);
-        paginationInfoLabel.setText(liste.isEmpty()
-                ? "Aucun rendez-vous enregistré"
-                : "Affichage de 1 à " + liste.size() + " sur " + liste.size() + " éléments");
+        PaginationHelper.paginer(rdvTable, liste, paginationInfoLabel, paginationButtonsBox, 6, 1);
     }
 
     private void afficherDetailsRendezVous(RendezVousItem rdv) {

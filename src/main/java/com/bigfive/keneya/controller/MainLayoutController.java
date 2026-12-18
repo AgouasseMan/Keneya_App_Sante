@@ -1,5 +1,9 @@
 package com.bigfive.keneya.controller;
 
+import com.bigfive.keneya.dao.AdminDAO;
+import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.util.NotificationItem;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -44,6 +48,9 @@ public class MainLayoutController {
     @FXML private HBox topProfilBox;
 
     private final List<Button> menuButtons = new ArrayList<>();
+    private final AdminDAO adminDAO = new AdminDAO();
+    private final MedecinDAO medecinDAO = new MedecinDAO();
+    private final PatientDAO patientDAO = new PatientDAO();
     private String espaceLabel = "Espace Famille";
     private String currentRole = "PATIENT";
     private boolean notificationsLues = false;
@@ -56,22 +63,20 @@ public class MainLayoutController {
     @FXML
     public void initialize() {
         instance = this;
-        construireMenuPatient();
-        chargerVue("/fxml/patient_dashboard.fxml", "Tableau de bord", 0);
+        if (SessionManager.estConnecte()) {
+            setRole(SessionManager.getRole());
+        }
     }
 
     public void setRole(String role) {
         String r = (role == null) ? "PATIENT" : role.trim().toUpperCase().replace("É", "E").replace("È", "E");
+        notificationsLues = false;
 
         if (r.contains("MEDECIN")) {
             this.currentRole = "MEDECIN";
             espaceLabel = "Espace Médecin";
             roleBadgeLabel.setText("Espace Médecin");
             topRoleLabel.setText("Médecin");
-            sidebarUserLabel.setText("Dr. Yao Kouassi");
-            userNameLabel.setText("Dr. Yao Kouassi");
-            sidebarAvatarLabel.setText("YK");
-            topAvatarLabel.setText("YK");
             construireMenuMedecin();
             chargerVue("/fxml/medecin_dashboard.fxml", "Tableau de bord", 0);
         } else if (r.contains("ADMIN")) {
@@ -79,21 +84,14 @@ public class MainLayoutController {
             espaceLabel = "Administration";
             roleBadgeLabel.setText("Administration");
             topRoleLabel.setText("Administrateur");
-            sidebarUserLabel.setText("Aminata Diarra");
-            userNameLabel.setText("Aminata Diarra");
-            sidebarAvatarLabel.setText("AD");
-            topAvatarLabel.setText("AD");
             construireMenuAdmin();
             chargerVue("/fxml/admin_dashboard.fxml", "Vue d'ensemble", 0);
         } else {
             this.currentRole = "PATIENT";
-            espaceLabel = "Espace Famille";
-            roleBadgeLabel.setText("Espace Famille");
-            topRoleLabel.setText("Patient");
-            sidebarUserLabel.setText("Jean Koné");
-            userNameLabel.setText("Jean Koné");
-            sidebarAvatarLabel.setText("JK");
-            topAvatarLabel.setText("JK");
+            boolean estFamille = SessionManager.getIdFamille() > 0;
+            espaceLabel = estFamille ? "Espace Famille" : "Espace Patient";
+            roleBadgeLabel.setText(espaceLabel);
+            topRoleLabel.setText(estFamille ? "Patient · Famille" : "Patient");
             construireMenuPatient();
             chargerVue("/fxml/patient_dashboard.fxml", "Tableau de bord", 0);
         }
@@ -101,6 +99,30 @@ public class MainLayoutController {
         if (SessionManager.estConnecte() && SessionManager.getNomComplet() != null) {
             mettreAJourNomUtilisateur(SessionManager.getNomComplet());
         }
+        actualiserBadgeNotifications();
+    }
+
+    private List<NotificationItem> chargerNotificationsBd() {
+        try {
+            if ("ADMIN".equals(currentRole)) {
+                return adminDAO.listerNotificationsAdmin();
+            } else if ("MEDECIN".equals(currentRole) && SessionManager.getIdMedecin() > 0) {
+                return medecinDAO.listerNotificationsMedecin(SessionManager.getIdMedecin());
+            } else if (SessionManager.estPatientActif()) {
+                return patientDAO.listerNotificationsPatient(SessionManager.getIdFamille(), SessionManager.getIdMembre());
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return List.of();
+    }
+
+    private void actualiserBadgeNotifications() {
+        List<NotificationItem> notifs = chargerNotificationsBd();
+        boolean visible = !notificationsLues && !notifs.isEmpty();
+        notifBadgeLabel.setText(String.valueOf(notifs.size()));
+        notifBadgeLabel.setVisible(visible);
+        notifBadgeLabel.setManaged(visible);
     }
 
     public void mettreAJourNomUtilisateur(String nouveauNom) {
@@ -122,9 +144,10 @@ public class MainLayoutController {
         menuContainer.getChildren().clear();
         menuButtons.clear();
 
+        String libelleFamilleOuProfil = SessionManager.getIdFamille() > 0 ? "Ma Famille" : "Mon Profil Médical";
         ajouterItemMenu("Tableau de bord", "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z", "/fxml/patient_dashboard.fxml", 0);
         ajouterItemMenu("Rendez-vous", "M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "/fxml/patient_rendezvous.fxml", 1);
-        ajouterItemMenu("Ma Famille", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87", "/fxml/patient_famille.fxml", 2);
+        ajouterItemMenu(libelleFamilleOuProfil, "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87", "/fxml/patient_famille.fxml", 2);
         ajouterItemMenu("Dossiers médicaux", "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8", "/fxml/patient_dossiers.fxml", 3);
         ajouterItemMenu("Carnets de vaccination", "M18 2l4 4 M17 7l3-3 M19 9L8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5 M9 11l4 4", "/fxml/patient_vaccinations.fxml", 4);
         ajouterItemMenu("Mes Documents", "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z", "/fxml/patient_documents.fxml", 5);
@@ -245,42 +268,23 @@ public class MainLayoutController {
         header.getChildren().addAll(lblTitre, spacer, btnFermer);
 
         VBox listeNotifs = new VBox();
-        if ("ADMIN".equals(currentRole)) {
-            listeNotifs.getChildren().addAll(
-                    creerLigneNotification(notificationsLues ? null : "#2563EB",
-                            "Nouvelle demande médecin", "Dr. Aïcha Traoré · Cardiologie", "Il y a 10 min",
-                            () -> chargerVue("/fxml/admin_validations.fxml", "Validation médecins", 1)),
-                    creerLigneNotification(notificationsLues ? null : "#D97706",
-                            "3 dossiers en attente", "Vérification numéro d'ordre requise", "Il y a 1 h",
-                            () -> chargerVue("/fxml/admin_validations.fxml", "Validation médecins", 1)),
-                    creerLigneNotification(null,
-                            "Sauvegarde automatique réussie", "Sauvegarde complète · 2,4 Go", "Aujourd'hui à 02h00",
-                            () -> chargerVue("/fxml/admin_parametres.fxml", "Paramètres", 6))
-            );
-        } else if ("MEDECIN".equals(currentRole)) {
-            listeNotifs.getChildren().addAll(
-                    creerLigneNotification(notificationsLues ? null : "#2563EB",
-                            "Consultation confirmée", "Aya Koné · Aujourd'hui à 09h00", "Il y a 15 min",
-                            () -> chargerVue("/fxml/medecin_consultations.fxml", "Mes Consultations", 2)),
-                    creerLigneNotification(notificationsLues ? null : "#D97706",
-                            "Patient en salle d'attente", "Léa Yapi · Motif : Vaccination", "Il y a 1 h",
-                            () -> chargerVue("/fxml/medecin_consultations.fxml", "Mes Consultations", 2)),
-                    creerLigneNotification(null,
-                            "Dossier médical partagé", "Jean Koné a autorisé l'accès pédiatrique", "Hier",
-                            () -> chargerVue("/fxml/medecin_patients.fxml", "Patients", 3))
-            );
+        List<NotificationItem> notifsBd = chargerNotificationsBd();
+        if (notifsBd.isEmpty()) {
+            Label lblVide = new Label("Aucune notification dans votre base de données.");
+            lblVide.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B; -fx-padding: 16px;");
+            listeNotifs.getChildren().add(lblVide);
         } else {
-            listeNotifs.getChildren().addAll(
-                    creerLigneNotification(notificationsLues ? null : "#2563EB",
-                            "Rendez-vous confirmé", "Dr. Yao Kouassi · Demain à 09h30", "Il y a 20 min",
-                            () -> chargerVue("/fxml/patient_rendezvous.fxml", "Rendez-vous", 1)),
-                    creerLigneNotification(notificationsLues ? null : "#D97706",
-                            "Rappel de vaccination", "Aya Koné · ROR dans 5 jours", "Il y a 2 h",
-                            () -> chargerVue("/fxml/patient_vaccinations.fxml", "Carnets de vaccination", 4)),
-                    creerLigneNotification(null,
-                            "Paiement confirmé", "Facture FAC-2024-0522 réglée", "22 mai 2024",
-                            () -> chargerVue("/fxml/patient_factures.fxml", "Mes Factures", 6))
-            );
+            for (NotificationItem n : notifsBd) {
+                listeNotifs.getChildren().add(
+                        creerLigneNotification(
+                                notificationsLues ? null : n.dotColorHex(),
+                                n.titre(),
+                                n.sousTitre(),
+                                n.horodatage(),
+                                () -> chargerVue(n.fxmlPath(), n.pageTitle(), n.menuIndex())
+                        )
+                );
+            }
         }
 
         HBox footer = new HBox();

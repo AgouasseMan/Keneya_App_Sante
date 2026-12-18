@@ -23,8 +23,8 @@
                 </StackPane>
                 <VBox spacing="2.0">
                     <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="À encaisser" />
-                    <Label fx:id="kpiAttenteMontantLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="15 000 FCFA" />
-                    <Label fx:id="kpiAttenteDetailLabel" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="1 facture en attente" />
+                    <Label fx:id="kpiAttenteMontantLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0 FCFA" />
+                    <Label fx:id="kpiAttenteDetailLabel" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="0 facture en attente" />
                 </VBox>
             </HBox>
 
@@ -36,9 +36,9 @@
                              fill="TRANSPARENT" scaleX="0.78" scaleY="0.78" stroke="#1E3A8A" strokeWidth="1.8" />
                 </StackPane>
                 <VBox spacing="2.0">
-                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Encaissé en 2026" />
-                    <Label fx:id="kpiPayeMontantLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="40 000 FCFA" />
-                    <Label fx:id="kpiPayeDetailLabel" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="2 factures réglées" />
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #64748B;" text="Encaissé" />
+                    <Label fx:id="kpiPayeMontantLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="0 FCFA" />
+                    <Label fx:id="kpiPayeDetailLabel" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="0 facture réglée" />
                 </VBox>
             </HBox>
         </HBox>

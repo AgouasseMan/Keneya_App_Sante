@@ -51,8 +51,8 @@ public class PatientFacturesController {
     public void initialize() {
         ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+            if (SessionManager.estPatientActif()) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille(), SessionManager.getIdMembre())) {
                     nomsMembres.add(m.nomComplet());
                 }
             }
@@ -149,8 +149,8 @@ public class PatientFacturesController {
 
     private void chargerFactures() {
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                toutesLesFactures.setAll(patientDAO.listerFacturesFamille(SessionManager.getIdFamille()));
+            if (SessionManager.estPatientActif()) {
+                toutesLesFactures.setAll(patientDAO.listerFacturesFamille(SessionManager.getIdFamille(), SessionManager.getIdMembre()));
             }
         } catch (Exception e) {
             e.printStackTrace();

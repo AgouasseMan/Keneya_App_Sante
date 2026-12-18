@@ -133,8 +133,8 @@ public class PatientRendezVousController {
         medecinsParLibelle.clear();
         ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+            if (SessionManager.estPatientActif()) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille(), SessionManager.getIdMembre())) {
                     membresIds.put(m.nomComplet(), m.idMembre());
                     nomsMembres.add(m.nomComplet());
                 }
@@ -150,8 +150,8 @@ public class PatientRendezVousController {
 
     private void chargerRendezVous() {
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                tousLesRdv.setAll(patientDAO.listerRendezVousFamille(SessionManager.getIdFamille()));
+            if (SessionManager.estPatientActif()) {
+                tousLesRdv.setAll(patientDAO.listerRendezVousFamille(SessionManager.getIdFamille(), SessionManager.getIdMembre()));
             }
         } catch (Exception e) {
             e.printStackTrace();

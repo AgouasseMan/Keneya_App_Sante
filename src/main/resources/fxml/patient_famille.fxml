@@ -20,14 +20,14 @@
                        style="-fx-background-color: #EFF6FF; -fx-background-radius: 20px;">
                 <Label fx:id="medecinAvatarLabel"
                        style="-fx-text-fill: #1E3A8A; -fx-font-weight: bold; -fx-font-size: 13px;"
-                       text="BK" />
+                       text="--" />
             </StackPane>
 
             <HBox alignment="CENTER_LEFT" spacing="6.0">
                 <Label style="-fx-text-fill: #64748B; -fx-font-size: 13px;" text="Médecin de famille référent :" />
                 <Label fx:id="medecinNomLabel"
                        style="-fx-text-fill: #1E293B; -fx-font-weight: bold; -fx-font-size: 13px;"
-                       text="Dr. Brou Koffi — Médecin généraliste" />
+                       text="Aucun médecin référent défini" />
             </HBox>
 
             <Region HBox.hgrow="ALWAYS" />
@@ -45,7 +45,7 @@
                 <HBox alignment="CENTER_LEFT">
                     <Label styleClass="sous-titre" text="Membres de la famille" />
                     <Region HBox.hgrow="ALWAYS" />
-                    <Button onAction="#handleAjouterMembre" styleClass="bouton-primaire"
+                    <Button fx:id="btnAjouterMembre" onAction="#handleAjouterMembre" styleClass="bouton-primaire"
                             style="-fx-padding: 6px 14px; -fx-font-size: 12px;" text="+ Ajouter" />
                 </HBox>
 
@@ -65,16 +65,16 @@
                                style="-fx-background-color: #DBEAFE; -fx-background-radius: 24px;">
                         <Label fx:id="detailAvatarLabel"
                                style="-fx-text-fill: #1E3A8A; -fx-font-weight: bold; -fx-font-size: 15px;"
-                               text="JK" />
+                               text="--" />
                     </StackPane>
 
                     <VBox spacing="2.0">
                         <Label fx:id="detailNomLabel"
                                style="-fx-text-fill: #1E293B; -fx-font-weight: bold; -fx-font-size: 16px;"
-                               text="Jean Koné" />
+                               text="—" />
                         <Label fx:id="detailRoleLabel"
                                style="-fx-text-fill: #64748B; -fx-font-size: 12px;"
-                               text="Responsable familial" />
+                               text="—" />
                     </VBox>
 
                     <Region HBox.hgrow="ALWAYS" />
@@ -103,7 +103,7 @@
                         <Label style="-fx-text-fill: #64748B; -fx-font-size: 11px;" text="Date de naissance" />
                         <Label fx:id="detailDateNaissanceLabel"
                                style="-fx-text-fill: #1E293B; -fx-font-weight: bold; -fx-font-size: 13px;"
-                               text="14/03/1986" />
+                               text="—" />
                     </VBox>
 
                     <!-- Case 2 : Sexe -->
@@ -113,7 +113,7 @@
                         <Label style="-fx-text-fill: #64748B; -fx-font-size: 11px;" text="Sexe" />
                         <Label fx:id="detailSexeLabel"
                                style="-fx-text-fill: #1E293B; -fx-font-weight: bold; -fx-font-size: 13px;"
-                               text="Masculin" />
+                               text="—" />
                     </VBox>
 
                     <!-- Case 3 : Groupe sanguin -->
@@ -123,7 +123,7 @@
                         <Label style="-fx-text-fill: #64748B; -fx-font-size: 11px;" text="Groupe sanguin" />
                         <Label fx:id="detailGroupeSanguinLabel"
                                style="-fx-text-fill: #1E293B; -fx-font-weight: bold; -fx-font-size: 13px;"
-                               text="O+" />
+                               text="—" />
                     </VBox>
 
                     <!-- Case 4 : Contact -->
@@ -133,7 +133,7 @@
                         <Label style="-fx-text-fill: #64748B; -fx-font-size: 11px;" text="Contact" />
                         <Label fx:id="detailContactLabel"
                                style="-fx-text-fill: #1E293B; -fx-font-weight: bold; -fx-font-size: 13px;"
-                               text="+225 07 08 09 10 11" />
+                               text="—" />
                     </VBox>
                 </GridPane>
 

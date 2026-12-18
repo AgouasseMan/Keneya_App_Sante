@@ -208,7 +208,7 @@ public class AdminValidationsController {
         modal.setTitle("KENEYA — Dossier praticien : " + d.getNom());
 
         VBox box = new VBox(14.0);
-        box.setPrefWidth(470.0);
+        box.setPrefWidth(540.0);
         box.setPadding(new Insets(24.0));
         box.setStyle("-fx-background-color: #FFFFFF;");
 
@@ -232,7 +232,18 @@ public class AdminValidationsController {
                 new Label("Clinique de rattachement : " + d.getClinique()),
                 new Label("Adresse e-mail : " + d.email),
                 new Label("Téléphone : " + d.telephone),
-                new Label("Justificatifs joints : Diplôme d'État & Attestation Ordre des Médecins (PDF)")
+                new Label("Statut actuel : " + d.getStatut())
+        );
+
+        List<AdminDAO.PatientSuiviResume> patientsSuivis = List.of();
+        try {
+            patientsSuivis = adminDAO.listerPatientsSuivisParMedecin(d.getIdMedecin());
+        } catch (Exception ignored) {
+        }
+        VBox sectionPatients = AdminUtilisateursController.construireSectionPatients(
+                "Patients suivis individuellement (" + patientsSuivis.size() + ")",
+                "Aucun patient suivi individuellement pour ce praticien.",
+                patientsSuivis
         );
 
         HBox actions = new HBox(10.0);
@@ -258,7 +269,7 @@ public class AdminValidationsController {
         });
 
         actions.getChildren().addAll(btnFermer, btnRef, btnVal);
-        box.getChildren().addAll(head, details, actions);
+        box.getChildren().addAll(head, details, sectionPatients, actions);
 
         Scene scene = new Scene(box);
         if (getClass().getResource("/css/style.css") != null) {

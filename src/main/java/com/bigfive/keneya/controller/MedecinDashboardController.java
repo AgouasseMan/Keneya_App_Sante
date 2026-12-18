@@ -1,19 +1,32 @@
 package com.bigfive.keneya.controller;
 
 import com.bigfive.keneya.dao.MedecinDAO;
+import com.bigfive.keneya.dao.MedecinDAO.MedecinDashboardStats;
+import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
 import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 
+import java.util.List;
+
 public class MedecinDashboardController {
 
     private final MedecinDAO medecinDAO = new MedecinDAO();
+
+    @FXML private Label kpiRdvJourBadge;
+    @FXML private Label kpiRdvJourValeur;
+    @FXML private Label kpiRdvJourDetail;
+    @FXML private Label kpiConfirmesBadge;
+    @FXML private Label kpiConfirmesValeur;
+    @FXML private Label kpiConfirmesDetail;
+    @FXML private Label kpiPatientsBadge;
+    @FXML private Label kpiPatientsValeur;
+    @FXML private Label kpiPatientsDetail;
+    @FXML private Label carteConsultDetail;
 
     @FXML private TableView<ConsultationJourItem> consultationsTable;
     @FXML private TableColumn<ConsultationJourItem, String> colHeure;
@@ -24,6 +37,7 @@ public class MedecinDashboardController {
     @FXML private TableColumn<ConsultationJourItem, String> colStatut;
     @FXML private TableColumn<ConsultationJourItem, String> colActions;
     @FXML private Label paginationInfoLabel;
+    @FXML private HBox paginationButtonsBox;
 
     @FXML
     public void initialize() {
@@ -75,23 +89,34 @@ public class MedecinDashboardController {
             }
         });
 
-        ObservableList<ConsultationJourItem> liste = FXCollections.observableArrayList();
+        List<ConsultationJourItem> liste = List.of();
         try {
-            if (SessionManager.getIdMedecin() > 0) {
-                liste.addAll(medecinDAO.listerConsultationsDashboard(SessionManager.getIdMedecin()));
+            int idMed = SessionManager.getIdMedecin();
+            if (idMed > 0) {
+                MedecinDashboardStats stats = medecinDAO.chargerDashboardStats(idMed);
+                kpiRdvJourValeur.setText(stats.rdvAujourdhui() + (stats.rdvAujourdhui() > 1 ? " patients" : " patient"));
+                kpiRdvJourDetail.setText(stats.clinique() + " · Aujourd'hui");
+                kpiRdvJourBadge.setText(stats.rdvAujourdhui() > 0 ? "Actif" : "Aucun");
+                kpiRdvJourBadge.getStyleClass().setAll(stats.rdvAujourdhui() > 0 ? "badge-valide" : "badge-attente");
+
+                kpiConfirmesValeur.setText(stats.rdvConfirmes() + (stats.rdvConfirmes() > 1 ? " patients" : " patient"));
+                kpiConfirmesDetail.setText(stats.prochainPatient());
+                kpiConfirmesBadge.setText(stats.rdvConfirmes() > 0 ? "À venir" : "Libre");
+                kpiConfirmesBadge.getStyleClass().setAll(stats.rdvConfirmes() > 0 ? "badge-attente" : "badge-valide");
+
+                kpiPatientsValeur.setText(stats.nbPatientsSuivis() + (stats.nbPatientsSuivis() > 1 ? " dossiers" : " dossier"));
+                kpiPatientsDetail.setText(stats.consultationsTerminees() + (stats.consultationsTerminees() > 1 ? " consultations terminées" : " consultation terminée"));
+                kpiPatientsBadge.setText("Base active");
+
+                carteConsultDetail.setText(stats.consultationsTerminees() + (stats.consultationsTerminees() > 1 ? " consultations terminées" : " consultation terminée"));
+
+                liste = medecinDAO.listerConsultationsDashboard(idMed);
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
 
-        consultationsTable.setItems(liste);
-        double h = 40.0 + (Math.max(1, liste.size()) * 46.0);
-        consultationsTable.setPrefHeight(h);
-        consultationsTable.setMinHeight(h);
-        consultationsTable.setMaxHeight(h);
-        paginationInfoLabel.setText(liste.isEmpty()
-                ? "Aucun rendez-vous programmé"
-                : "Affichage de 1 à " + liste.size() + " sur " + liste.size() + " éléments");
+        PaginationHelper.paginer(consultationsTable, liste, paginationInfoLabel, paginationButtonsBox, 6, 1);
     }
 
     @FXML

@@ -89,14 +89,14 @@
                 <HBox spacing="16.0">
                     <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                         <Label style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #64748B;" text="PATIENT CONCERNÉ" />
-                        <Label fx:id="apercuPatientLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Aya Koné" />
-                        <Label fx:id="apercuConsultLabel" style="-fx-font-size: 11px; -fx-text-fill: #2563EB;" text="15/12/2026 · Fièvre et toux" />
+                        <Label fx:id="apercuPatientLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="—" />
+                        <Label fx:id="apercuConsultLabel" style="-fx-font-size: 11px; -fx-text-fill: #2563EB;" text="—" />
                     </VBox>
 
                     <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                         <Label style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #64748B;" text="ÉMIS PAR" />
-                        <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Dr. Yao Kouassi" />
-                        <Label style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="Pédiatre · PISAM Cocody" />
+                        <Label fx:id="apercuMedecinLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="—" />
+                        <Label fx:id="apercuSpecialiteLabel" style="-fx-font-size: 11px; -fx-text-fill: #64748B;" text="—" />
                     </VBox>
                 </HBox>
 
@@ -111,7 +111,7 @@
                 <HBox alignment="CENTER_LEFT" style="-fx-border-color: #E2E8F0 transparent transparent transparent; -fx-border-width: 1px; -fx-padding: 10px 0 0 0;">
                     <Label style="-fx-font-size: 10px; -fx-text-fill: #94A3B8;" text="Document authentifié · Archivage KENEYA" />
                     <Region HBox.hgrow="ALWAYS" />
-                    <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="Signé : Dr. Yao Kouassi" />
+                    <Label fx:id="apercuSignatureLabel" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #1E293B;" text="—" />
                 </HBox>
             </VBox>
         </VBox>

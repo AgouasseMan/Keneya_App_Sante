@@ -87,17 +87,20 @@ public class AdminParametresController {
         check.setScaleY(0.8);
 
         VBox bannerTxt = new VBox(2.0);
-        Label bTit = new Label("Dernière sauvegarde réussie");
+        Label bTit = new Label("Dernière sauvegarde");
         bTit.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
-        Label bSub = new Label("24 juin 2024 à 02h00 · Sauvegarde complète");
+        String derniereSav = historiqueSauvegardes.isEmpty()
+                ? "Aucune sauvegarde enregistrée en base"
+                : historiqueSauvegardes.get(0).date.get() + " · " + historiqueSauvegardes.get(0).type.get();
+        Label bSub = new Label(derniereSav);
         bSub.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
         bannerTxt.getChildren().addAll(bTit, bSub);
 
         Region sp2 = new Region();
         HBox.setHgrow(sp2, Priority.ALWAYS);
 
-        Label badgeOp = new Label("Opérationnelle");
-        badgeOp.getStyleClass().add("badge-valide");
+        Label badgeOp = new Label(historiqueSauvegardes.isEmpty() ? "En attente" : "Opérationnelle");
+        badgeOp.getStyleClass().add(historiqueSauvegardes.isEmpty() ? "badge-attente" : "badge-valide");
 
         banner.getChildren().addAll(check, bannerTxt, sp2, badgeOp);
 
@@ -110,10 +113,10 @@ public class AdminParametresController {
         c2.setPercentWidth(50.0);
         grid.getColumnConstraints().addAll(c1, c2);
 
-        grid.add(creerCarteParam("Prochaine sauvegarde", "25/06/2024 à 02h00"), 0, 0);
+        grid.add(creerCarteParam("Total en base", historiqueSauvegardes.size() + " sauvegarde(s)"), 0, 0);
         grid.add(creerCarteParam("Fréquence", "Quotidienne"), 1, 0);
         grid.add(creerCarteParam("Conservation", "30 jours"), 0, 1);
-        grid.add(creerCarteParam("Stockage", "Chiffré · Côte d'Ivoire"), 1, 1);
+        grid.add(creerCarteParam("Stockage", "Base PostgreSQL"), 1, 1);
 
         Label histoTitre = new Label("Historique");
         histoTitre.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");

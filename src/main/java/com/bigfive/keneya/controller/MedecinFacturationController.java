@@ -69,16 +69,16 @@ public class MedecinFacturationController {
         }
 
         prestationCombo.setItems(FXCollections.observableArrayList(
-                "Consultation de pédiatrie",
+                "Consultation médicale",
                 "Consultation de suivi",
                 "Vaccination & rappel",
-                "Bilan pédiatrique complet"
+                "Bilan de santé complet"
         ));
-        prestationCombo.setValue("Consultation de pédiatrie");
+        prestationCombo.setValue("Consultation médicale");
         prestationCombo.setOnAction(e -> {
             String p = prestationCombo.getValue();
             if ("Vaccination & rappel".equals(p)) prixField.setText("20000");
-            else if ("Bilan pédiatrique complet".equals(p)) prixField.setText("25000");
+            else if ("Bilan de santé complet".equals(p)) prixField.setText("25000");
             else prixField.setText("15000");
         });
 

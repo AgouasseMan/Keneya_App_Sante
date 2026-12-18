@@ -1,6 +1,7 @@
 package com.bigfive.keneya.controller;
 
 import com.bigfive.keneya.dao.PatientDAO;
+import com.bigfive.keneya.dao.PatientDAO.MedecinChoix;
 import com.bigfive.keneya.dao.PatientDAO.MembreChoix;
 import com.bigfive.keneya.util.PaginationHelper;
 import com.bigfive.keneya.util.SessionManager;
@@ -17,6 +18,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.text.Normalizer;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,8 +48,8 @@ public class PatientDossiersController {
     public void initialize() {
         ObservableList<String> nomsMembres = FXCollections.observableArrayList("Tous les membres");
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+            if (SessionManager.estPatientActif()) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille(), SessionManager.getIdMembre())) {
                     membresIds.put(m.nomComplet(), m.idMembre());
                     nomsMembres.add(m.nomComplet());
                 }
@@ -104,8 +106,8 @@ public class PatientDossiersController {
 
     private void chargerDossiers() {
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                tousLesDocuments.setAll(patientDAO.listerDossiersFamille(SessionManager.getIdFamille()));
+            if (SessionManager.estPatientActif()) {
+                tousLesDocuments.setAll(patientDAO.listerDossiersFamille(SessionManager.getIdFamille(), SessionManager.getIdMembre()));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -113,15 +115,28 @@ public class PatientDossiersController {
         }
     }
 
+    private String normaliser(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return Normalizer.normalize(texte, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .trim();
+    }
+
     private void appliquerFiltres() {
-        String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = normaliser(searchField.getText());
         String membre = membreFilterCombo.getValue();
         String type = typeFilterCombo.getValue();
 
         List<DocumentMedicalItem> filtres = tousLesDocuments.stream()
-                .filter(d -> q.isEmpty() || d.getTitre().toLowerCase().contains(q) || d.getMedecin().toLowerCase().contains(q))
-                .filter(d -> membre == null || "Tous les membres".equals(membre) || d.getMembre().equalsIgnoreCase(membre))
-                .filter(d -> type == null || "Toutes catégories".equals(type) || d.getType().equalsIgnoreCase(type))
+                .filter(d -> q.isEmpty()
+                        || normaliser(d.getTitre()).contains(q)
+                        || normaliser(d.getMedecin()).contains(q)
+                        || normaliser(d.getMembre()).contains(q))
+                .filter(d -> membre == null || "Tous les membres".equals(membre) || normaliser(d.getMembre()).equals(normaliser(membre)))
+                .filter(d -> type == null || "Toutes catégories".equals(type) || normaliser(d.getType()).equals(normaliser(type)))
                 .collect(Collectors.toList());
 
         PaginationHelper.paginer(dossiersTable, filtres, paginationInfoLabel, paginationButtonsBox, 8, 1);
@@ -159,9 +174,19 @@ public class PatientDossiersController {
         tfTitre.setPrefHeight(36.0);
         tfTitre.getStyleClass().add("champ-texte");
 
-        TextField tfMedecin = new TextField("Dr. Yao Kouassi");
-        tfMedecin.setPrefHeight(36.0);
-        tfMedecin.getStyleClass().add("champ-texte");
+        ComboBox<String> cbMedecin = new ComboBox<>();
+        try {
+            for (MedecinChoix med : patientDAO.listerMedecinsValides()) {
+                cbMedecin.getItems().add(med.nomComplet());
+            }
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+        if (!cbMedecin.getItems().isEmpty()) {
+            cbMedecin.setValue(cbMedecin.getItems().get(0));
+        }
+        cbMedecin.setMaxWidth(Double.MAX_VALUE);
+        cbMedecin.setPrefHeight(36.0);
 
         HBox actions = new HBox(10.0);
         actions.setAlignment(Pos.CENTER_RIGHT);
@@ -175,9 +200,10 @@ public class PatientDossiersController {
         btnSave.setOnAction(e -> {
             String t = tfTitre.getText().trim();
             Integer idMembre = cbMembre.getValue() != null ? membresIds.get(cbMembre.getValue()) : null;
-            if (!t.isEmpty() && idMembre != null && SessionManager.getIdFamille() > 0) {
+            String medNom = cbMedecin.getValue() != null ? cbMedecin.getValue() : "";
+            if (!t.isEmpty() && idMembre != null && SessionManager.estPatientActif()) {
                 try {
-                    patientDAO.ajouterCompteRenduDossier(SessionManager.getIdFamille(), idMembre, t, cbType.getValue(), tfMedecin.getText().trim());
+                    patientDAO.ajouterCompteRenduDossier(SessionManager.getIdFamille(), idMembre, t, cbType.getValue(), medNom);
                     chargerDossiers();
                     appliquerFiltres();
                     modal.close();
@@ -194,7 +220,7 @@ public class PatientDossiersController {
                 new Label("Membre"), cbMembre,
                 new Label("Catégorie"), cbType,
                 new Label("Intitulé"), tfTitre,
-                new Label("Praticien"), tfMedecin,
+                new Label("Praticien"), cbMedecin,
                 actions
         );
 

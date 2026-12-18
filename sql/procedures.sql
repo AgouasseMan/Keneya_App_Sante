@@ -3,7 +3,7 @@
 -- Base de données : keneya_db (PostgreSQL)
 -- =========================================================================
 
--- 1. Inscription complète d'un Patient (Utilisateur + Famille + Chef de famille)
+-- 1. Inscription d'un Patient (Famille si p_nom_famille renseigné, sinon Patient individuel)
 CREATE OR REPLACE PROCEDURE sp_inscrire_patient(
     IN p_nom VARCHAR,
     IN p_prenom VARCHAR,
@@ -24,12 +24,18 @@ BEGIN
     VALUES (p_nom, p_prenom, p_email, p_telephone, p_mot_de_passe, 'PATIENT', 'ACTIF')
     RETURNING id_user INTO p_id_user;
 
-    INSERT INTO familles (nom_famille, id_chef_famille)
-    VALUES (p_nom_famille, p_id_user)
-    RETURNING id_famille INTO p_id_famille;
+    IF p_nom_famille IS NOT NULL AND TRIM(p_nom_famille) <> '' THEN
+        INSERT INTO familles (nom_famille, id_chef_famille)
+        VALUES (TRIM(p_nom_famille), p_id_user)
+        RETURNING id_famille INTO p_id_famille;
 
-    INSERT INTO membres_famille (id_famille, nom, prenom, date_naissance, sexe, groupe_sanguin, lien_parente, allergies, antecedents)
-    VALUES (p_id_famille, p_nom, p_prenom, p_date_naissance, p_sexe, p_groupe_sanguin, 'Chef de famille', 'Aucune', 'RAS');
+        INSERT INTO membres_famille (id_famille, id_user, nom, prenom, date_naissance, sexe, groupe_sanguin, lien_parente, allergies, antecedents)
+        VALUES (p_id_famille, p_id_user, p_nom, p_prenom, p_date_naissance, p_sexe, p_groupe_sanguin, 'Chef de famille', 'Aucune', 'RAS');
+    ELSE
+        p_id_famille := NULL;
+        INSERT INTO membres_famille (id_famille, id_user, nom, prenom, date_naissance, sexe, groupe_sanguin, lien_parente, allergies, antecedents)
+        VALUES (NULL, p_id_user, p_nom, p_prenom, p_date_naissance, p_sexe, p_groupe_sanguin, 'Patient individuel', 'Aucune', 'RAS');
+    END IF;
 END;
 $$;
 
@@ -189,7 +195,7 @@ BEGIN
     UPDATE factures
     SET statut_paiement = 'PAYEE',
         mode_paiement = p_mode_paiement,
-        date_paiement = CURRENT_TIMESTAMP
+        date_paiement = CURRENT_DATE
     WHERE id_facture = p_id_facture;
 END;
 $$;
@@ -307,6 +313,38 @@ BEGIN
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Famille introuvable (id_famille = %)', p_id_famille;
+    END IF;
+END;
+$$;
+
+-- 12b. Choix ou changement du médecin référent d'un patient individuel (uniquement un médecin VALIDE)
+CREATE OR REPLACE PROCEDURE sp_affecter_medecin_referent_patient(
+    IN p_id_membre INT,
+    IN p_id_medecin INT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_statut_medecin VARCHAR(20);
+BEGIN
+    SELECT statut_validation INTO v_statut_medecin
+    FROM medecins
+    WHERE id_medecin = p_id_medecin;
+
+    IF v_statut_medecin IS NULL THEN
+        RAISE EXCEPTION 'Médecin introuvable (id_medecin = %)', p_id_medecin;
+    END IF;
+
+    IF v_statut_medecin <> 'VALIDE' THEN
+        RAISE EXCEPTION 'Impossible d''affecter ce médecin : son compte n''est pas encore validé (statut : %)', v_statut_medecin;
+    END IF;
+
+    UPDATE membres_famille
+    SET id_medecin_referent = p_id_medecin
+    WHERE id_membre = p_id_membre;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Patient introuvable (id_membre = %)', p_id_membre;
     END IF;
 END;
 $$;

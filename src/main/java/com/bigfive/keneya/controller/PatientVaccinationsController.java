@@ -120,8 +120,8 @@ public class PatientVaccinationsController {
         membresIds.clear();
         ObservableList<String> noms = FXCollections.observableArrayList("Tous les membres");
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille())) {
+            if (SessionManager.estPatientActif()) {
+                for (MembreChoix m : patientDAO.listerMembresFamilleCombo(SessionManager.getIdFamille(), SessionManager.getIdMembre())) {
                     membresIds.put(m.nomComplet(), m.idMembre());
                     noms.add(m.nomComplet());
                 }
@@ -134,8 +134,8 @@ public class PatientVaccinationsController {
 
     private void chargerVaccins() {
         try {
-            if (SessionManager.getIdFamille() > 0) {
-                tousLesVaccins.setAll(patientDAO.listerVaccinationsFamille(SessionManager.getIdFamille()));
+            if (SessionManager.estPatientActif()) {
+                tousLesVaccins.setAll(patientDAO.listerVaccinationsFamille(SessionManager.getIdFamille(), SessionManager.getIdMembre()));
             }
         } catch (Exception e) {
             e.printStackTrace();

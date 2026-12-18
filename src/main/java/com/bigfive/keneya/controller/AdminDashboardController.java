@@ -1,6 +1,7 @@
 package com.bigfive.keneya.controller;
 
 import com.bigfive.keneya.dao.AdminDAO;
+import com.bigfive.keneya.dao.AdminDAO.AdminDashboardKpis;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -16,6 +17,13 @@ public class AdminDashboardController {
 
     private final AdminDAO adminDAO = new AdminDAO();
 
+    @FXML private Label kpiFamillesVal;
+    @FXML private Label kpiFamillesSub;
+    @FXML private Label kpiMedecinsVal;
+    @FXML private Label kpiMedecinsSub;
+    @FXML private Label kpiConsultsVal;
+    @FXML private Label kpiConsultsSub;
+
     @FXML private HBox barChartContainer;
     @FXML private VBox specialitesBarsContainer;
 
@@ -27,9 +35,24 @@ public class AdminDashboardController {
 
     @FXML
     public void initialize() {
+        chargerKpis();
         construireGraphiqueInscriptions();
         construireBarresSpecialites();
         initialiserTableActivites();
+    }
+
+    private void chargerKpis() {
+        try {
+            AdminDashboardKpis kpis = adminDAO.chargerDashboardKpis();
+            kpiFamillesVal.setText(String.valueOf(kpis.nbFamilles()));
+            kpiFamillesSub.setText(kpis.nbMembres() + (kpis.nbMembres() > 1 ? " membres enregistrés" : " membre enregistré"));
+            kpiMedecinsVal.setText(String.valueOf(kpis.nbMedecinsValides()));
+            kpiMedecinsSub.setText(kpis.nbMedecinsAttente() + (kpis.nbMedecinsAttente() > 1 ? " validations en attente" : " validation en attente"));
+            kpiConsultsVal.setText(String.valueOf(kpis.nbConsultations()));
+            kpiConsultsSub.setText(kpis.nbConsultationsTerminees() + (kpis.nbConsultationsTerminees() > 1 ? " consultations terminées" : " consultation terminée"));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void construireGraphiqueInscriptions() {
