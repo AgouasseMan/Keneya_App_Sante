@@ -1,28 +1,37 @@
-### Maven ###
+### Maven & Java ###
 target/
+*/target/
+*.class
+*.jar
+*.war
+*.ear
 
-### Config locale BDD ###
+### Config locale BDD & Secrets ###
 src/main/resources/db.properties
+.env
+.env.*
+!.env.example
+*.local.properties
 
 ### IntelliJ IDEA ###
+.idea/
+*.iml
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
 .kotlin
 
-### Eclipse ###
+### Eclipse & NetBeans ###
 .apt_generated
 .classpath
 .factorypath
 .project
-.settings
+.settings/
 .springBeans
 .sts4-cache
 bin/
 !**/src/main/**/bin/
 !**/src/test/**/bin/
-
-### NetBeans ###
 /nbproject/private/
 /nbbuild/
 /dist/
@@ -32,5 +41,13 @@ bin/
 ### VS Code ###
 .vscode/
 
-### Mac OS ###
+### Logs & fichiers temporaires ###
+*.log
+logs/
+*.tmp
+*.bak
+
+### OS ###
 .DS_Store
+Thumbs.db
+Desktop.ini
