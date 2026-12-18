@@ -346,6 +346,38 @@ public class PatientDAO {
                 }
             }
 
+            String sqlOrd = """
+                    SELECT ('Dr. ' || u.prenom || ' ' || u.nom) AS medecin,
+                           mf.prenom AS patient,
+                           c.date_creneau
+                    FROM rendez_vous r
+                    JOIN membres_famille mf ON r.id_membre = mf.id_membre
+                    JOIN creneaux c ON r.id_creneau = c.id_creneau
+                    JOIN medecins m ON c.id_medecin = m.id_medecin
+                    JOIN utilisateurs u ON m.id_user = u.id_user
+                    WHERE %s
+                      AND r.statut = 'TERMINE'
+                      AND NULLIF(TRIM(r.notes_medicales), '') IS NOT NULL
+                    ORDER BY c.date_creneau DESC, r.id_rdv DESC
+                    LIMIT 2
+                    """.formatted(condMf);
+            try (PreparedStatement ps = conn.prepareStatement(sqlOrd)) {
+                ps.setInt(1, idCible);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        notifs.add(new NotificationItem(
+                                "#15803D",
+                                "Ordonnance disponible",
+                                rs.getString("patient") + " · " + rs.getString("medecin"),
+                                "Émise le " + rs.getDate("date_creneau").toLocalDate().format(DATE_FR),
+                                "/fxml/patient_documents.fxml",
+                                "Mes Documents",
+                                5
+                        ));
+                    }
+                }
+            }
+
             String sqlFac = """
                     SELECT f.numero_facture, f.montant
                     FROM factures f

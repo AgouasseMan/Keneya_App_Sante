@@ -229,6 +229,7 @@ public class MainLayoutController {
         } catch (Exception e) {
             e.printStackTrace();
         }
+        actualiserBadgeNotifications();
     }
 
     private void fermerPopupActif() {

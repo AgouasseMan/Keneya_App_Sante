@@ -518,7 +518,24 @@ public class MedecinDAO {
 
     public int sauvegarderOuCreerOrdonnance(int idMedecin, int idMembre, Integer idRdv, String texteOrdonnance) throws SQLException {
         if (idRdv != null && idRdv > 0) {
-            sauvegarderOrdonnance(idRdv, texteOrdonnance);
+            String statutActuel = null;
+            String diagnosticActuel = "Ordonnance médicale";
+            String sqlInfo = "SELECT statut, COALESCE(NULLIF(diagnostic, ''), NULLIF(motif, ''), 'Ordonnance médicale') AS diag FROM rendez_vous WHERE id_rdv = ?";
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sqlInfo)) {
+                ps.setInt(1, idRdv);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        statutActuel = rs.getString("statut");
+                        diagnosticActuel = rs.getString("diag");
+                    }
+                }
+            }
+            if ("CONFIRME".equalsIgnoreCase(statutActuel)) {
+                cloturerRendezVous(idRdv, diagnosticActuel, texteOrdonnance, 15000.0);
+            } else {
+                sauvegarderOrdonnance(idRdv, texteOrdonnance);
+            }
             return idRdv;
         }
         int nouveauIdRdv = planifierRendezVous(idMedecin, idMembre, LocalDate.now(), LocalTime.now().withSecond(0).withNano(0), "Ordonnance médicale");

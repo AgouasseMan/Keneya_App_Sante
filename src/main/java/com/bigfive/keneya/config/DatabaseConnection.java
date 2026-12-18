@@ -2,6 +2,9 @@ package com.bigfive.keneya.config;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -11,6 +14,7 @@ import java.util.Properties;
 /**
  * Fournit les connexions JDBC vers la base PostgreSQL keneya_db.
  * Lit les paramètres depuis /db.properties avec possibilité de surcharge via variables d'environnement.
+ * Accepte aussi bien les URLs JDBC (jdbc:postgresql://...) que les URI cloud (postgresql://user:pass@host/db?sslmode=require).
  */
 public final class DatabaseConnection {
 
@@ -32,9 +36,47 @@ public final class DatabaseConnection {
             System.err.println("Impossible de lire /db.properties : " + e.getMessage());
         }
 
-        url = lireConfig("KENEYA_DB_URL", props.getProperty("db.url"), DEFAULT_URL);
-        user = lireConfig("KENEYA_DB_USER", props.getProperty("db.user"), DEFAULT_USER);
-        password = lireConfig("KENEYA_DB_PASSWORD", props.getProperty("db.password"), "");
+        String rawUrl = lireConfig("KENEYA_DB_URL", props.getProperty("db.url"), DEFAULT_URL);
+        String rawUser = lireConfig("KENEYA_DB_USER", props.getProperty("db.user"), DEFAULT_USER);
+        String rawPassword = lireConfig("KENEYA_DB_PASSWORD", props.getProperty("db.password"), "");
+
+        String resolvedUrl = rawUrl;
+        String resolvedUser = rawUser;
+        String resolvedPassword = rawPassword;
+
+        if (rawUrl.startsWith("postgres://") || rawUrl.startsWith("postgresql://")) {
+            try {
+                URI uri = URI.create(rawUrl);
+                String host = uri.getHost();
+                int port = uri.getPort();
+                String path = uri.getPath() == null ? "/keneya_db" : uri.getPath();
+                String query = uri.getRawQuery();
+                StringBuilder jdbc = new StringBuilder("jdbc:postgresql://").append(host);
+                if (port > 0) {
+                    jdbc.append(":").append(port);
+                }
+                jdbc.append(path);
+                if (query != null && !query.isBlank()) {
+                    jdbc.append("?").append(query);
+                }
+                resolvedUrl = jdbc.toString();
+
+                String userInfo = uri.getRawUserInfo();
+                if (userInfo != null && !userInfo.isBlank()) {
+                    String[] creds = userInfo.split(":", 2);
+                    resolvedUser = URLDecoder.decode(creds[0], StandardCharsets.UTF_8);
+                    if (creds.length > 1) {
+                        resolvedPassword = URLDecoder.decode(creds[1], StandardCharsets.UTF_8);
+                    }
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Conserve rawUrl si l'URI n'est pas parsable
+            }
+        }
+
+        url = resolvedUrl;
+        user = resolvedUser;
+        password = resolvedPassword;
     }
 
     private DatabaseConnection() {

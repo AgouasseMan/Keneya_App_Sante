@@ -1,4 +1,9 @@
-# Configuration PostgreSQL locale (ne pas commiter votre mot de passe réel)
+# Configuration PostgreSQL locale ou distante (ne pas commiter votre mot de passe réel)
+# 1) Base locale :
 db.url=jdbc:postgresql://localhost:5432/keneya_db
 db.user=postgres
 db.password=
+
+# 2) Base cloud partagée (ex: Neon / Supabase / Aiven) pour travailler chacun chez soi :
+# Vous pouvez coller directement l'URI postgresql://... fournie par votre hébergeur :
+# db.url=postgresql://utilisateur:motdepasse@hote-cloud:5432/keneya_db?sslmode=require
