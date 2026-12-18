@@ -237,7 +237,7 @@ public class PatientDAO {
             String sqlDocs = """
                     SELECT (
                         (SELECT COUNT(*) FROM documents_medicaux WHERE %s) +
-                        (SELECT COUNT(*) FROM rendez_vous r JOIN membres_famille mf ON r.id_membre = mf.id_membre WHERE %s AND r.statut = 'TERMINE')
+                        (SELECT COUNT(*) FROM rendez_vous r JOIN membres_famille mf ON r.id_membre = mf.id_membre WHERE %s AND (r.statut = 'TERMINE' OR (r.statut <> 'ANNULE' AND NULLIF(TRIM(r.notes_medicales), '') IS NOT NULL)))
                     ) AS total_docs
                     """.formatted(condDoc, condMf);
             try (PreparedStatement ps = conn.prepareStatement(sqlDocs)) {
@@ -356,7 +356,7 @@ public class PatientDAO {
                     JOIN medecins m ON c.id_medecin = m.id_medecin
                     JOIN utilisateurs u ON m.id_user = u.id_user
                     WHERE %s
-                      AND r.statut = 'TERMINE'
+                      AND r.statut <> 'ANNULE'
                       AND NULLIF(TRIM(r.notes_medicales), '') IS NOT NULL
                     ORDER BY c.date_creneau DESC, r.id_rdv DESC
                     LIMIT 4
@@ -903,7 +903,7 @@ public class PatientDAO {
                 JOIN medecins m ON c.id_medecin = m.id_medecin
                 JOIN utilisateurs u ON m.id_user = u.id_user
                 WHERE %s
-                  AND r.statut = 'TERMINE'
+                  AND (r.statut = 'TERMINE' OR (r.statut <> 'ANNULE' AND NULLIF(TRIM(r.notes_medicales), '') IS NOT NULL))
                 ORDER BY c.date_creneau DESC, r.id_rdv DESC
                 """.formatted(filtreClause(idFamille, "mf"));
         List<DocumentMedicalItem> list = new ArrayList<>();
@@ -997,7 +997,7 @@ public class PatientDAO {
                 JOIN medecins m ON c.id_medecin = m.id_medecin
                 JOIN utilisateurs u ON m.id_user = u.id_user
                 WHERE %s
-                  AND r.statut = 'TERMINE'
+                  AND (r.statut = 'TERMINE' OR (r.statut <> 'ANNULE' AND NULLIF(TRIM(r.notes_medicales), '') IS NOT NULL))
 
                 ORDER BY date_ajout DESC
                 """.formatted(condDoc, condMf);
